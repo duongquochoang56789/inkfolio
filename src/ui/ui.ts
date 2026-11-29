@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Place, Portfolio } from '../content/portfolio';
-import type { InkStyle, Settings, TimeMode } from '../core/save';
+import { t } from '../core/i18n';
+import type { Settings } from '../core/save';
 import type { PlaceRT, World } from '../world/world';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -9,45 +10,39 @@ const ICON = {
   journal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5c2.5-.6 5 0 7 1.6 2-1.6 4.5-2.2 7-1.6v14c-2.5-.6-5 0-7 1.6-2-1.6-4.5-2.2-7-1.6z"/><path d="M12 6.1v13.9"/></svg>',
   map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2 9 4l6 2.2 5.5-2v13.6L15 20l-6-2.2-5.5 2z"/><path d="M9 4v13.8M15 6.2V20"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><path d="M4 6.5h.6M4 12h.6M4 17.5h.6"/></svg>',
+  tour: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6"/></svg>',
   soundOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4l5-4v12l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   soundOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4l5-4v12l-5-4H4z"/><path d="m16.5 9.5 5 5m0-5-5 5"/></svg>',
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.3 18 17.7M17.6 6 6.4 18"/></svg>',
 };
 
-const sectionLabel: Record<Place['section'], string> = {
-  about: 'Giới thiệu',
-  project: 'Khu dự án',
-  skills: 'Dịch vụ & Năng lực',
-  experience: 'Quy trình & FAQ',
-  contact: 'Liên hệ',
-};
-
-const styleLabel: Record<InkStyle, string> = {
-  pencil: 'Chì màu',
-  sumi: 'Thủy mặc',
-  blueprint: 'Blueprint',
-};
-
-const timeLabel: Record<TimeMode, string> = {
-  day: 'Ngày',
-  dusk: 'Hoàng hôn',
-  night: 'Đêm',
-  auto: 'Tự động',
-};
-
 export interface UICallbacks {
   onStart(): void;
+  onStartTour(): void;
+  onTourNext(): void;
+  onTourArrive(): void;
+  onTourStop(): void;
   onTravel(id: string): void;
   onSettings(s: Settings): void;
   onModal(open: boolean): void;
   onCycleStyle(): void;
   onCycleTime(): void;
+  onToggleLang(): void;
   onToggleSound(): void;
   onClick(): void;
   onPaper(open: boolean): void;
   onDiscover(allDone: boolean): void;
 }
+
+export interface TourCtx {
+  active: boolean;
+  idx: number;
+  total: number;
+  nextName?: string;
+}
+
+type ModalKind = 'place' | 'journal' | 'map' | 'settings' | 'list' | null;
 
 export class UI {
   root: HTMLElement;
@@ -57,7 +52,9 @@ export class UI {
   private miniCtx: CanvasRenderingContext2D;
   private v = new THREE.Vector3();
   private openId: string | null = null;
+  private modalKind: ModalKind = null;
   private lastFocus: HTMLElement | null = null;
+  private tourCtx: TourCtx = { active: false, idx: 0, total: 0 };
   promptPlace: PlaceRT | null = null;
 
   constructor(
@@ -79,6 +76,16 @@ export class UI {
     if (matchMedia('(pointer: coarse)').matches) this.root.classList.add('is-touch');
   }
 
+  private get L() {
+    return t(this.settings.lang);
+  }
+  private get isEn() {
+    return this.settings.lang === 'en';
+  }
+  placeName(p: Place) {
+    return this.isEn ? p.nameEn : p.name;
+  }
+
   private avatarHTML(cls: string) {
     const o = this.data.owner;
     if (o.avatar) return `<div class="${cls}"><img src="${esc(o.avatar)}" alt="${esc(o.name)}" /></div>`;
@@ -89,18 +96,20 @@ export class UI {
   private template() {
     const o = this.data.owner;
     return `
-    <section class="title" data-el="title" aria-label="Màn hình bắt đầu">
+    <section class="title" data-el="title" aria-label="Title">
       <div class="title__card sketch">
+        <button class="pill sketch title__lang" data-act="toggleLang" data-el="titleLang"></button>
         ${o.avatar ? `<div class="title__avatar"><img src="${esc(o.avatar)}" alt="${esc(o.name)}" /></div>` : ''}
         <h1 class="title__name">${esc(o.name)}</h1>
-        <p class="title__tag">${esc(o.tagline)}</p>
-        ${o.quote ? `<p class="title__quote">${esc(o.quote)}</p>` : ''}
+        <p class="title__tag" data-el="titleTag"></p>
+        <p class="title__quote" data-el="titleQuote"></p>
         <div class="title__actions">
-          <button class="btn btn--primary" data-act="start">Bắt đầu dạo đảo</button>
-          <button class="btn" data-act="list">Xem nhanh (48 dự án)</button>
+          <button class="btn btn--primary" data-act="start" data-el="btnStart"></button>
+          <button class="btn" data-act="startTour" data-el="btnTour"></button>
+          <button class="btn" data-act="list" data-el="btnList"></button>
         </div>
-        <p class="title__hint hint-desktop">Nhấp chuột hoặc dùng WASD để đi · E để xem · T đổi ngày/đêm · V đổi nét vẽ.</p>
-        <p class="title__hint hint-touch">Chạm vào mặt đất để đi. Chạm vào công trình để ghé thăm.</p>
+        <p class="title__hint hint-desktop" data-el="hintDesktop"></p>
+        <p class="title__hint hint-touch" data-el="hintTouch"></p>
       </div>
     </section>
 
@@ -112,8 +121,8 @@ export class UI {
             <span class="profile__name">${esc(o.name)}</span>
             <span class="profile__badge" data-el="badge" hidden>100%</span>
           </div>
-          <div class="profile__role">${esc(o.role)}</div>
-          <div class="profile__meter" role="progressbar" aria-label="Tiến độ khám phá" aria-valuemin="0" aria-valuemax="${this.data.places.length}" data-el="meter">
+          <div class="profile__role" data-el="profileRole"></div>
+          <div class="profile__meter" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="${this.data.places.length}" data-el="meter">
             <span data-el="meterFill"></span>
           </div>
           <div class="profile__count" data-el="count"></div>
@@ -121,11 +130,20 @@ export class UI {
       </div>
 
       <div class="corner">
-        <button class="minimap sketch" data-act="map" aria-label="Mở bản đồ (M)"><canvas data-el="minimap" width="300" height="300"></canvas></button>
-        <div class="area sketch" data-el="area">Quảng trường</div>
+        <button class="minimap sketch" data-act="map" aria-label="Map (M)"><canvas data-el="minimap" width="300" height="300"></canvas></button>
+        <div class="area sketch" data-el="area"></div>
         <div class="quickbar">
-          <button class="pill sketch" data-act="cycleTime" data-el="timeBtn" aria-label="Đổi thời gian (T)"></button>
-          <button class="pill sketch" data-act="cycleStyle" data-el="styleBtn" aria-label="Đổi nét vẽ (V)"></button>
+          <button class="pill sketch" data-act="cycleTime" data-el="timeBtn" aria-label="Time (T)"></button>
+          <button class="pill sketch" data-act="cycleStyle" data-el="styleBtn" aria-label="Style (V)"></button>
+          <button class="pill sketch" data-act="toggleLang" data-el="langBtn" aria-label="Language (B)"></button>
+        </div>
+      </div>
+
+      <div class="tourbar sketch" data-el="tourbar" hidden>
+        <span class="tourbar__text" data-el="tourbarText"></span>
+        <div class="tourbar__acts">
+          <button class="btn btn--small btn--primary" data-act="tourArrive" data-el="tourArriveBtn"></button>
+          <button class="btn btn--small" data-act="tourStop" data-el="tourStopBtn"></button>
         </div>
       </div>
 
@@ -134,15 +152,16 @@ export class UI {
           <div class="prompt__kicker" data-el="promptKind"></div>
           <div class="prompt__title" data-el="promptTitle"></div>
         </div>
-        <button class="btn btn--primary" data-act="open">Xem <kbd>E</kbd></button>
+        <button class="btn btn--primary" data-act="open" data-el="promptBtn"></button>
       </div>
 
-      <nav class="dock" aria-label="Công cụ">
-        <button class="dock__btn sketch" data-act="journal" aria-label="Nhật ký (J)">${ICON.journal}<kbd>J</kbd></button>
-        <button class="dock__btn sketch" data-act="map" aria-label="Bản đồ (M)">${ICON.map}<kbd>M</kbd></button>
-        <button class="dock__btn sketch" data-act="list" aria-label="Danh sách (L)">${ICON.list}<kbd>L</kbd></button>
-        <button class="dock__btn sketch" data-act="toggleSound" data-el="soundBtn" aria-label="Âm thanh (U)">${ICON.soundOn}<kbd>U</kbd></button>
-        <button class="dock__btn sketch" data-act="settings" aria-label="Cài đặt">${ICON.gear}<kbd>Esc</kbd></button>
+      <nav class="dock" aria-label="Tools">
+        <button class="dock__btn sketch" data-act="journal" aria-label="Journal (J)">${ICON.journal}<kbd>J</kbd></button>
+        <button class="dock__btn sketch" data-act="map" aria-label="Map (M)">${ICON.map}<kbd>M</kbd></button>
+        <button class="dock__btn sketch" data-act="list" aria-label="List (L)">${ICON.list}<kbd>L</kbd></button>
+        <button class="dock__btn sketch" data-act="toggleTour" data-el="tourBtn" aria-label="Guided tour (G)">${ICON.tour}<kbd>G</kbd></button>
+        <button class="dock__btn sketch" data-act="toggleSound" data-el="soundBtn" aria-label="Audio (U)">${ICON.soundOn}<kbd>U</kbd></button>
+        <button class="dock__btn sketch" data-act="settings" aria-label="Settings">${ICON.gear}<kbd>Esc</kbd></button>
       </nav>
     </div>
 
@@ -153,7 +172,7 @@ export class UI {
     <div class="modal" data-el="modal" hidden>
       <div class="modal__backdrop" data-act="close"></div>
       <div class="sheet sketch" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-el="sheet">
-        <button class="sheet__close" data-act="close" aria-label="Đóng (Esc)">${ICON.close}</button>
+        <button class="sheet__close" data-act="close" aria-label="Close (Esc)">${ICON.close}</button>
         <div class="sheet__body" data-el="sheetBody"></div>
       </div>
     </div>`;
@@ -167,6 +186,22 @@ export class UI {
       if (act === 'start') {
         this.cb.onClick();
         this.cb.onStart();
+      } else if (act === 'startTour') {
+        this.cb.onClick();
+        this.cb.onStartTour();
+      } else if (act === 'toggleTour') {
+        this.cb.onClick();
+        if (this.tourCtx.active) this.cb.onTourStop();
+        else this.cb.onStartTour();
+      } else if (act === 'tourNext') {
+        this.cb.onClick();
+        this.cb.onTourNext();
+      } else if (act === 'tourArrive') {
+        this.cb.onClick();
+        this.cb.onTourArrive();
+      } else if (act === 'tourStop') {
+        this.cb.onClick();
+        this.cb.onTourStop();
       } else if (act === 'list') {
         this.cb.onClick();
         this.openList();
@@ -185,6 +220,9 @@ export class UI {
       } else if (act === 'cycleTime') {
         this.cb.onClick();
         this.cb.onCycleTime();
+      } else if (act === 'toggleLang') {
+        this.cb.onClick();
+        this.cb.onToggleLang();
       } else if (act === 'toggleSound') {
         this.cb.onToggleSound();
       } else if (act === 'copyEmail') {
@@ -192,7 +230,7 @@ export class UI {
         void this.copyText(this.data.owner.email, 'email');
       } else if (act === 'copyZalo') {
         this.cb.onClick();
-        void this.copyText(this.data.owner.zalo, 'số Zalo');
+        void this.copyText(this.data.owner.zalo, 'Zalo');
       } else if (act === 'close') {
         this.close();
       } else if (act === 'open' && this.promptPlace) {
@@ -214,21 +252,21 @@ export class UI {
     });
 
     const handleSetting = (e: Event) => {
-      const t = e.target as HTMLInputElement | HTMLSelectElement;
-      const k = t.dataset.setting as keyof Settings | undefined;
+      const target = e.target as HTMLInputElement | HTMLSelectElement;
+      const k = target.dataset.setting as keyof Settings | undefined;
       if (!k) return;
       let val: unknown;
-      if (t instanceof HTMLInputElement && t.type === 'checkbox') val = t.checked;
-      else if (t instanceof HTMLInputElement && t.type === 'range') val = Number(t.value);
-      else val = t.value;
+      if (target instanceof HTMLInputElement && target.type === 'checkbox') val = target.checked;
+      else if (target instanceof HTMLInputElement && target.type === 'range') val = Number(target.value);
+      else val = target.value;
       (this.settings as unknown as Record<string, unknown>)[k] = val;
       this.applySettings();
       this.cb.onSettings(this.settings);
     };
     this.root.addEventListener('change', handleSetting);
     this.root.addEventListener('input', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (t instanceof HTMLInputElement && t.type === 'range' && t.dataset.setting) handleSetting(e);
+      const target = e.target as HTMLInputElement;
+      if (target instanceof HTMLInputElement && target.type === 'range' && target.dataset.setting) handleSetting(e);
     });
 
     this.el.modal.addEventListener('keydown', (e) => {
@@ -253,13 +291,14 @@ export class UI {
     if (!val) return;
     try {
       await navigator.clipboard.writeText(val);
-      this.toast(`Đã chép ${label}: ${val}`);
+      this.toast(this.L.copiedToast(label, val));
     } catch {
       this.toast(`${label}: ${val}`);
     }
   }
 
   private async submitContact(form: HTMLFormElement) {
+    const L = this.L;
     const fd = new FormData(form);
     const name = String(fd.get('name') || '').trim();
     const sender = String(fd.get('contact') || '').trim();
@@ -267,7 +306,7 @@ export class UI {
     const msg = String(fd.get('message') || '').trim();
     const statusEl = form.querySelector<HTMLElement>('.contact-form__status');
     if (!name || !msg) {
-      if (statusEl) statusEl.textContent = 'Vui lòng điền tên và mô tả ngắn ý tưởng trước nhé.';
+      if (statusEl) statusEl.textContent = L.formMissing;
       return;
     }
 
@@ -275,7 +314,7 @@ export class UI {
     if (endpoint) {
       const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
       if (btn) btn.disabled = true;
-      if (statusEl) statusEl.textContent = 'Đang gửi yêu cầu...';
+      if (statusEl) statusEl.textContent = L.formSending;
       try {
         const res = await fetch(endpoint, {
           method: 'POST',
@@ -284,31 +323,29 @@ export class UI {
         });
         if (!res.ok) throw new Error('HTTP error');
         form.reset();
-        if (statusEl) statusEl.textContent = 'Đã gửi thành công! Hoàng sẽ phản hồi trong vòng 1 ngày làm việc.';
-        this.toast('Đã gửi yêu cầu thành công!');
+        if (statusEl) statusEl.textContent = L.formSent;
+        this.toast(L.formSent);
       } catch {
-        if (statusEl) statusEl.textContent = 'Gửi chưa thành công, bạn nhắn trực tiếp qua Zalo 0567 893 499 nhé.';
+        if (statusEl) statusEl.textContent = L.formErr;
       } finally {
         if (btn) btn.disabled = false;
       }
       return;
     }
 
-    const summary = `[Inkfolio] Yêu cầu từ ${name}${sender ? ` (${sender})` : ''}\nHạng mục: ${category}\nNội dung: ${msg}`;
+    const summary = `[Inkfolio] ${name}${sender ? ` (${sender})` : ''}\n${L.formCategory}: ${category}\n${msg}`;
     try {
       await navigator.clipboard.writeText(summary);
     } catch {
-      /* bỏ qua nếu clipboard bị chặn */
+      /* ignore */
     }
     if (this.data.owner.zaloUrl) {
       window.open(this.data.owner.zaloUrl, '_blank', 'noopener');
-      if (statusEl) statusEl.textContent = 'Đã chép nội dung yêu cầu và mở Zalo — bạn chỉ cần bấm Dán (Ctrl/Cmd+V) để gửi!';
-      this.toast('Đã chép nội dung & mở Zalo!');
+      if (statusEl) statusEl.textContent = L.formZaloCopied;
+      this.toast(L.toastZaloCopied);
     } else if (this.data.owner.email) {
-      const subject = encodeURIComponent(`[Inkfolio] Yêu cầu từ ${name}`);
-      const body = encodeURIComponent(summary);
-      window.location.href = `mailto:${this.data.owner.email}?subject=${subject}&body=${body}`;
-      if (statusEl) statusEl.textContent = 'Đã mở ứng dụng email với nội dung soạn sẵn.';
+      const subject = encodeURIComponent(`[Inkfolio] ${name}`);
+      window.location.href = `mailto:${this.data.owner.email}?subject=${subject}&body=${encodeURIComponent(summary)}`;
     }
   }
 
@@ -318,19 +355,79 @@ export class UI {
     }
   }
 
+  setClean(clean: boolean) {
+    this.root.classList.toggle('is-clean', clean);
+  }
+
+  setTourState(ctx: TourCtx, walking: boolean) {
+    this.tourCtx = ctx;
+    this.el.tourBtn?.classList.toggle('is-active', ctx.active);
+    if (!ctx.active || !walking) {
+      this.el.tourbar.hidden = true;
+      return;
+    }
+    const p = this.world.places[ctx.idx];
+    const name = p ? this.placeName(p.data) : '';
+    this.el.tourbarText.textContent = this.L.tourHeading(name, ctx.idx + 1, ctx.total);
+    this.el.tourArriveBtn.textContent = this.L.tourJump;
+    this.el.tourStopBtn.textContent = this.L.tourStop;
+    this.el.tourbar.hidden = false;
+  }
+
   applySettings() {
+    const L = this.L;
+    const o = this.data.owner;
     const doc = document.documentElement;
+    doc.lang = this.settings.lang;
     doc.classList.toggle('font-readable', this.settings.readableFont);
     doc.dataset.style = this.settings.style;
     if (this.settings.timeMode !== 'auto') doc.dataset.time = this.settings.timeMode;
     this.el.labels.classList.toggle('is-off', !this.settings.labels);
+    document.title = L.docTitle;
 
-    if (this.el.timeBtn) this.el.timeBtn.textContent = `Giờ: ${timeLabel[this.settings.timeMode]}`;
-    if (this.el.styleBtn) this.el.styleBtn.textContent = `Nét: ${styleLabel[this.settings.style]}`;
+    // title screen & HUD strings
+    const langTag = this.settings.lang === 'vi' ? 'VI · EN' : 'EN · VI';
+    if (this.el.titleLang) this.el.titleLang.textContent = langTag;
+    if (this.el.langBtn) this.el.langBtn.textContent = langTag;
+    if (this.el.titleTag) this.el.titleTag.textContent = this.isEn ? o.taglineEn : o.tagline;
+    if (this.el.titleQuote) this.el.titleQuote.textContent = (this.isEn ? o.quoteEn : o.quote) ?? '';
+    if (this.el.btnStart) this.el.btnStart.textContent = L.startWalk;
+    if (this.el.btnTour) this.el.btnTour.textContent = L.startTour;
+    if (this.el.btnList) this.el.btnList.textContent = L.quickList;
+    if (this.el.hintDesktop) this.el.hintDesktop.textContent = L.hintDesktop;
+    if (this.el.hintTouch) this.el.hintTouch.textContent = L.hintTouch;
+    if (this.el.profileRole) this.el.profileRole.textContent = this.isEn ? o.roleEn : o.role;
+    if (this.el.badge) this.el.badge.textContent = L.badgeDone;
+
+    if (this.el.timeBtn) this.el.timeBtn.textContent = `${L.timePrefix}: ${L.timeLabel[this.settings.timeMode]}`;
+    if (this.el.styleBtn) this.el.styleBtn.textContent = `${L.stylePrefix}: ${L.styleLabel[this.settings.style]}`;
     if (this.el.soundBtn) {
       const on = this.settings.sound;
       this.el.soundBtn.classList.toggle('is-muted', !on);
       this.el.soundBtn.innerHTML = `${on ? ICON.soundOn : ICON.soundOff}<kbd>U</kbd>`;
+    }
+
+    for (const p of this.world.places) {
+      const lbl = this.labels.get(p.data.id);
+      if (lbl) lbl.textContent = this.placeName(p.data);
+    }
+    this.updateProgress();
+    if (this.promptPlace) {
+      const p = this.promptPlace;
+      this.el.promptKind.textContent = `${this.placeName(p.data)}, ${L.sectionLabel[p.data.section].toLowerCase()}`;
+      this.el.promptTitle.textContent = this.isEn ? p.data.titleEn : p.data.title;
+      this.el.promptBtn.innerHTML = `${L.viewBtn} <kbd>E</kbd>`;
+    } else if (this.el.promptBtn) {
+      this.el.promptBtn.innerHTML = `${L.viewBtn} <kbd>E</kbd>`;
+    }
+
+    // re-render active modal if open when language switches
+    if (!this.el.modal.hidden) {
+      if (this.modalKind === 'place' && this.openId) this.openPlace(this.openId, true);
+      else if (this.modalKind === 'journal') this.openJournal();
+      else if (this.modalKind === 'map') this.openMap();
+      else if (this.modalKind === 'settings') this.openSettings();
+      else if (this.modalKind === 'list') this.openList();
     }
   }
 
@@ -346,11 +443,12 @@ export class UI {
   }
 
   updateProgress() {
+    const L = this.L;
     const n = this.data.places.length;
     const k = this.data.places.filter((p) => this.discovered.has(p.id)).length;
     this.el.meterFill.style.transform = `scaleX(${k / n})`;
     this.el.meter.setAttribute('aria-valuenow', String(k));
-    this.el.count.textContent = k === n ? 'Đã khám phá cả hòn đảo' : `Đã ghé ${k} trên ${n} nơi`;
+    this.el.count.textContent = k === n ? L.progressDone : L.progressCount(k, n);
     this.el.badge.hidden = k < n;
     for (const [id, l] of this.labels) l.classList.toggle('is-seen', this.discovered.has(id));
   }
@@ -362,8 +460,10 @@ export class UI {
       this.el.prompt.hidden = true;
       return;
     }
-    this.el.promptKind.textContent = `${p.data.name}, ${sectionLabel[p.data.section].toLowerCase()}`;
-    this.el.promptTitle.textContent = p.data.title;
+    const L = this.L;
+    this.el.promptKind.textContent = `${this.placeName(p.data)}, ${L.sectionLabel[p.data.section].toLowerCase()}`;
+    this.el.promptTitle.textContent = this.isEn ? p.data.titleEn : p.data.title;
+    this.el.promptBtn.innerHTML = `${L.viewBtn} <kbd>E</kbd>`;
     this.el.prompt.hidden = false;
   }
 
@@ -372,14 +472,14 @@ export class UI {
   }
 
   toast(msg: string) {
-    const t = this.el.toast;
-    t.textContent = msg;
-    t.hidden = false;
-    t.classList.remove('is-in');
-    void t.offsetWidth;
-    t.classList.add('is-in');
-    clearTimeout((t as unknown as { _t: number })._t);
-    (t as unknown as { _t: number })._t = window.setTimeout(() => (t.hidden = true), 3200);
+    const toastEl = this.el.toast;
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    toastEl.classList.remove('is-in');
+    void toastEl.offsetWidth;
+    toastEl.classList.add('is-in');
+    clearTimeout((toastEl as unknown as { _t: number })._t);
+    (toastEl as unknown as { _t: number })._t = window.setTimeout(() => (toastEl.hidden = true), 3200);
   }
 
   private celebrate() {
@@ -412,42 +512,48 @@ export class UI {
   }
 
   // ---------------- modal ----------------
-  private openModal(html: string, wide = false) {
+  private openModal(html: string, wide = false, kind: ModalKind = null, silent = false) {
     if (this.el.modal.hidden) this.lastFocus = document.activeElement as HTMLElement;
+    const prevScroll = silent ? this.el.sheetBody.scrollTop : 0;
+    this.modalKind = kind;
     this.el.sheetBody.innerHTML = html;
     this.el.sheet.classList.toggle('sheet--wide', wide);
     this.el.modal.hidden = false;
-    this.el.sheetBody.scrollTop = 0;
-    requestAnimationFrame(() => this.el.sheet.querySelector<HTMLElement>('.sheet__close')?.focus());
-    this.cb.onModal(true);
-    this.cb.onPaper(true);
+    this.el.sheetBody.scrollTop = prevScroll;
+    if (!silent) {
+      requestAnimationFrame(() => this.el.sheet.querySelector<HTMLElement>('.sheet__close')?.focus());
+      this.cb.onModal(true);
+      this.cb.onPaper(true);
+    }
   }
 
   close() {
     if (this.el.modal.hidden) return;
     this.el.modal.hidden = true;
     this.openId = null;
+    this.modalKind = null;
     this.cb.onPaper(false);
     this.cb.onModal(false);
     this.lastFocus?.focus?.();
   }
 
-  openPlace(id: string) {
+  openPlace(id: string, silent = false) {
     const p = this.data.places.find((x) => x.id === id);
     if (!p) return;
+    const L = this.L;
     const first = !this.discovered.has(id);
     this.discovered.add(id);
     this.openId = id;
     const wide = Boolean(p.catalog?.length || p.packages?.length);
-    this.openModal(this.placeHTML(p, first), wide);
+    this.openModal(this.placeHTML(p, first), wide, 'place', silent);
     this.updateProgress();
-    if (first) {
+    if (first && !silent) {
       const n = this.data.places.length;
       const k = this.data.places.filter((x) => this.discovered.has(x.id)).length;
       const allDone = k === n;
       this.cb.onDiscover(allDone);
       if (allDone) this.celebrate();
-      this.toast(allDone ? 'Bạn đã ghé mọi nơi trên đảo của Hoàng. Cảm ơn đã đồng hành!' : `Đã khám phá ${p.name} (${k} trên ${n})`);
+      this.toast(allDone ? L.discoveredAllToast : L.discoveredToast(this.placeName(p), k, n));
     }
   }
 
@@ -456,156 +562,196 @@ export class UI {
   }
 
   private placeHTML(p: Place, first: boolean) {
-    const meta = [p.year, p.role].filter(Boolean) as string[];
+    const L = this.L;
+    const en = this.isEn;
     const o = this.data.owner;
-    let h = `<header class="sheet__head">
-      <div class="sheet__kicker">${esc(p.name)}, ${esc(sectionLabel[p.section].toLowerCase())}</div>
-      <h2 id="sheet-title" class="sheet__title">${esc(p.title)}</h2>
-      ${meta.length ? `<div class="sheet__meta">${meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
-      ${first ? '<div class="stamp" aria-hidden="true">Đã ghé</div>' : ''}
-    </header>
-    <p class="sheet__lead">${esc(p.summary)}</p>`;
+    const role = en ? p.roleEn ?? p.role : p.role;
+    const meta = [p.year, role].filter(Boolean) as string[];
+    const title = en ? p.titleEn : p.title;
+    const summary = en ? p.summaryEn : p.summary;
+    const quote = en ? p.quoteEn ?? p.quote : p.quote;
+    const caption = en ? p.imageCaptionEn ?? p.imageCaption : p.imageCaption;
+    const body = en ? p.bodyEn ?? p.body : p.body;
+    const highlights = en ? p.highlightsEn ?? p.highlights : p.highlights;
 
-    if (p.quote) h += `<blockquote class="sheet__quote">${esc(p.quote)}</blockquote>`;
+    let h = `<header class="sheet__head">
+      <div class="sheet__kicker">${esc(this.placeName(p))}, ${esc(L.sectionLabel[p.section].toLowerCase())}</div>
+      <h2 id="sheet-title" class="sheet__title">${esc(title)}</h2>
+      ${meta.length ? `<div class="sheet__meta">${meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+      ${first ? `<div class="stamp" aria-hidden="true">${esc(L.stampVisited)}</div>` : ''}
+    </header>
+    <p class="sheet__lead">${esc(summary)}</p>`;
+
+    if (quote) h += `<blockquote class="sheet__quote">${esc(quote)}</blockquote>`;
 
     if (p.image) {
-      h += `<figure class="sheet__figure"><img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy" />${p.imageCaption ? `<figcaption>${esc(p.imageCaption)}</figcaption>` : ''}</figure>`;
+      h += `<figure class="sheet__figure"><img src="${esc(p.image)}" alt="${esc(title)}" loading="lazy" />${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
     }
 
-    for (const b of p.body ?? []) h += `<p>${esc(b)}</p>`;
-    if (p.highlights?.length) {
-      h += `<h3>${p.section === 'about' ? '4 nguyên tắc làm việc' : 'Điểm nhấn'}</h3><ul class="ticks">${p.highlights.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    for (const b of body ?? []) h += `<p>${esc(b)}</p>`;
+    if (highlights?.length) {
+      h += `<h3>${p.section === 'about' ? L.principlesHeading : L.highlightsHeading}</h3><ul class="ticks">${highlights.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
     }
 
     if (p.packages?.length) {
-      h += `<h3>Bảng giá tham khảo</h3><div class="packages">${p.packages
+      h += `<h3>${L.pricingHeading}</h3><div class="packages">${p.packages
         .map(
           (pkg) => `<article class="pkg">
-            <div class="pkg__head"><strong>${esc(pkg.name)}</strong><span class="pkg__price">${esc(pkg.price)}</span></div>
-            <div class="pkg__time">Thời gian thường: ${esc(pkg.timeline)}</div>
-            <p class="pkg__desc">${esc(pkg.summary)}</p>
-            <ul class="ticks">${pkg.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+            <div class="pkg__head"><strong>${esc(en ? pkg.nameEn : pkg.name)}</strong><span class="pkg__price">${esc(en ? pkg.priceEn : pkg.price)}</span></div>
+            <div class="pkg__time">${L.timelineLabel}: ${esc(en ? pkg.timelineEn : pkg.timeline)}</div>
+            <p class="pkg__desc">${esc(en ? pkg.summaryEn : pkg.summary)}</p>
+            <ul class="ticks">${(en ? pkg.featuresEn : pkg.features).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
           </article>`,
         )
         .join('')}</div>`;
     }
 
     if (p.skills?.length) {
-      h += p.skills.map((g) => `<h3>${esc(g.group)}</h3><ul class="chips">${g.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+      h += p.skills.map((g) => `<h3>${esc(en ? g.groupEn : g.group)}</h3><ul class="chips">${g.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
     }
     if (p.timeline?.length) {
       h += `<ol class="timeline">${p.timeline
-        .map(
-          (t) => `<li><div class="timeline__period">${esc(t.period)}</div><div class="timeline__title">${esc(t.title)}</div><div class="timeline__org">${esc(t.org)}</div>${t.note ? `<p>${esc(t.note)}</p>` : ''}</li>`,
-        )
+        .map((item) => {
+          const note = en ? item.noteEn ?? item.note : item.note;
+          return `<li><div class="timeline__period">${esc(en ? item.periodEn : item.period)}</div><div class="timeline__title">${esc(en ? item.titleEn : item.title)}</div><div class="timeline__org">${esc(en ? item.orgEn : item.org)}</div>${note ? `<p>${esc(note)}</p>` : ''}</li>`;
+        })
         .join('')}</ol>`;
     }
     if (p.faqs?.length) {
-      h += `<h3>Câu hỏi thường gặp</h3><div class="faqs">${p.faqs
-        .map((f, idx) => `<details class="faq"${idx === 0 ? ' open' : ''}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`)
+      h += `<h3>${L.faqHeading}</h3><div class="faqs">${p.faqs
+        .map((f, idx) => `<details class="faq"${idx === 0 ? ' open' : ''}><summary>${esc(en ? f.qEn : f.q)}</summary><p>${esc(en ? f.aEn : f.a)}</p></details>`)
         .join('')}</div>`;
     }
     if (p.contacts?.length) {
       h += `<ul class="contacts">${p.contacts
-        .map((c) => `<li><span class="contacts__label">${esc(c.label)}</span>${this.linkHTML(c.value, c.url)}</li>`)
+        .map((c) => `<li><span class="contacts__label">${esc(en ? c.labelEn ?? c.label : c.label)}</span>${this.linkHTML(c.value, c.url)}</li>`)
         .join('')}</ul>`;
     }
     if (p.section === 'contact') {
       h += `<div class="zalo-box">
-        ${o.zaloQr ? `<img class="zalo-box__qr" src="${esc(o.zaloQr)}" alt="Mã QR Zalo Dương Quốc Hoàng" />` : ''}
+        ${o.zaloQr ? `<img class="zalo-box__qr" src="${esc(o.zaloQr)}" alt="Zalo QR" />` : ''}
         <div class="zalo-box__info">
-          <div class="zalo-box__title">Kết nối nhanh qua Zalo (${esc(o.zalo ?? '0567 893 499')})</div>
-          <p class="zalo-box__note">Tư vấn sản phẩm, xây dựng website trọn gói và cải tiến sản phẩm sẵn có. Phản hồi trong vòng 1 ngày làm việc.</p>
+          <div class="zalo-box__title">${esc(L.zaloTitle(o.zalo ?? '0567 893 499'))}</div>
+          <p class="zalo-box__note">${esc(L.zaloNote)}</p>
           <div class="contact-actions">
-            ${o.zaloUrl ? `<a class="btn btn--primary" href="${esc(o.zaloUrl)}" target="_blank" rel="noopener">Nhắn Zalo ngay</a>` : ''}
-            ${o.zalo ? `<button type="button" class="btn" data-act="copyZalo">Chép số Zalo</button>` : ''}
-            ${o.email ? `<button type="button" class="btn" data-act="copyEmail">Chép email</button>` : ''}
-            ${o.cvUrl ? `<a class="btn" href="${esc(o.cvUrl)}" target="_blank" rel="noopener">Tải CV (PDF)</a>` : ''}
+            ${o.zaloUrl ? `<a class="btn btn--primary" href="${esc(o.zaloUrl)}" target="_blank" rel="noopener">${esc(L.zaloBtn)}</a>` : ''}
+            ${o.zalo ? `<button type="button" class="btn" data-act="copyZalo">${esc(L.copyZalo)}</button>` : ''}
+            ${o.email ? `<button type="button" class="btn" data-act="copyEmail">${esc(L.copyEmail)}</button>` : ''}
+            ${o.cvUrl ? `<a class="btn" href="${esc(o.cvUrl)}" target="_blank" rel="noopener">${esc(L.downloadCv)}</a>` : ''}
           </div>
         </div>
       </div>
       <form class="contact-form">
-        <h3>Mô tả nhanh ý tưởng của bạn</h3>
+        <h3>${esc(L.formTitle)}</h3>
         <div class="contact-form__grid">
-          <label><span>Tên của bạn</span><input name="name" type="text" required placeholder="Tên..." /></label>
-          <label><span>Zalo / SĐT / Email</span><input name="contact" type="text" placeholder="09xx... hoặc email" /></label>
+          <label><span>${esc(L.formName)}</span><input name="name" type="text" required placeholder="${esc(L.formNamePh)}" /></label>
+          <label><span>${esc(L.formContact)}</span><input name="contact" type="text" placeholder="${esc(L.formContactPh)}" /></label>
         </div>
-        <label><span>Hạng mục dự án</span>
+        <label><span>${esc(L.formCategory)}</span>
           <select name="category">
-            <option value="Website doanh nghiệp">Website doanh nghiệp</option>
-            <option value="Trang bán hàng / Landing page">Trang bán hàng / Landing page</option>
-            <option value="Ứng dụng quản lý / Trợ lý AI">Ứng dụng quản lý / Trợ lý AI</option>
-            <option value="Cải tiến sản phẩm sẵn có">Cải tiến sản phẩm sẵn có</option>
-            <option value="Khác">Khác</option>
+            ${L.formCategories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
           </select>
         </label>
-        <label><span>Bạn muốn xây dựng điều gì?</span><textarea name="message" rows="3" required placeholder="Mô tả ngắn gọn ý tưởng, tính năng chính và thời gian mong muốn..."></textarea></label>
+        <label><span>${esc(L.formMessage)}</span><textarea name="message" rows="3" required placeholder="${esc(L.formMessagePh)}"></textarea></label>
         <div class="contact-form__foot">
-          <button type="submit" class="btn btn--primary">Chép nội dung &amp; mở Zalo</button>
+          <button type="submit" class="btn btn--primary">${esc(L.formSubmit)}</button>
           <span class="contact-form__status" aria-live="polite"></span>
         </div>
       </form>`;
     }
-    if (p.tags?.length) h += `<ul class="chips chips--quiet">${p.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
-    if (p.links?.length) h += `<div class="sheet__links">${p.links.map((l) => this.linkHTML(l.label, l.url, 'btn')).join('')}</div>`;
-
-    if (p.catalog?.length) {
-      h += `<h3>Các sản phẩm khác trong khu này (${p.catalog.length})</h3><div class="catalog">${p.catalog
-        .map(
-          (item) => `<article class="catalog__card">
-            <div class="catalog__top">
-              <strong>${esc(item.title)}</strong>
-              ${item.category ? `<span class="catalog__cat">${esc(item.category)}</span>` : ''}
-            </div>
-            <p class="catalog__desc">${esc(item.summary)}</p>
-            ${item.tags?.length ? `<ul class="chips chips--quiet">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-            ${item.url ? `<div class="catalog__foot">${this.linkHTML('Mở sản phẩm ↗', item.url, 'btn btn--small')}</div>` : ''}
-          </article>`,
-        )
-        .join('')}</div>`;
+    if (p.tags?.length) h += `<ul class="chips chips--quiet">${p.tags.map((tg) => `<li>${esc(tg)}</li>`).join('')}</ul>`;
+    if (p.links?.length) {
+      h += `<div class="sheet__links">${p.links.map((l) => this.linkHTML(en ? l.labelEn ?? l.label : l.label, l.url, 'btn')).join('')}</div>`;
     }
 
-    const next = this.data.places.find((x) => !this.discovered.has(x.id) && x.id !== p.id);
-    h += `<footer class="sheet__foot">${
-      next
-        ? `<span>Nơi tiếp theo chưa ghé: <strong>${esc(next.name)}</strong></span><button class="btn btn--primary" data-act="travel" data-id="${next.id}">Đi tới đó</button>`
-        : '<span>Bạn đã ghé hết các khu trên đảo.</span><button class="btn" data-act="journal">Mở nhật ký</button>'
-    }</footer>`;
+    if (p.catalog?.length) {
+      const liveItems = p.catalog.filter((x) => x.status === 'live');
+      const protoItems = p.catalog.filter((x) => x.status === 'prototype');
+      const renderCard = (item: NonNullable<Place['catalog']>[number]) => {
+        const cat = en ? item.categoryEn ?? item.category : item.category;
+        const desc = en ? item.summaryEn : item.summary;
+        const isLive = item.status === 'live';
+        return `<article class="catalog__card${isLive ? '' : ' catalog__card--proto'}">
+          <div class="catalog__top">
+            <strong>${esc(item.title)}</strong>
+            <span class="catalog__badge ${isLive ? 'is-live' : 'is-proto'}">${esc(isLive ? L.statusLive : L.statusProto)}</span>
+          </div>
+          ${cat ? `<div class="catalog__sub">${esc(cat)}</div>` : ''}
+          <p class="catalog__desc">${esc(desc)}</p>
+          ${item.tags?.length ? `<ul class="chips chips--quiet">${item.tags.map((tg) => `<li>${esc(tg)}</li>`).join('')}</ul>` : ''}
+          ${isLive && item.url ? `<div class="catalog__foot">${this.linkHTML(L.openApp, item.url, 'btn btn--small')}</div>` : ''}
+        </article>`;
+      };
+
+      if (liveItems.length) {
+        h += `<h3>${esc(L.liveProjectsHeading(liveItems.length))}</h3><div class="catalog">${liveItems.map(renderCard).join('')}</div>`;
+      }
+      if (protoItems.length) {
+        h += `<details class="proto-group"><summary>${esc(L.protoGroupTitle(protoItems.length))}</summary><div class="catalog">${protoItems.map(renderCard).join('')}</div></details>`;
+      }
+    }
+
+    if (this.tourCtx.active) {
+      const hasNext = this.tourCtx.idx + 1 < this.tourCtx.total;
+      h += `<footer class="sheet__foot sheet__foot--tour">
+        ${
+          hasNext && this.tourCtx.nextName
+            ? `<button class="btn btn--primary" data-act="tourNext">${esc(L.tourNext(this.tourCtx.nextName, this.tourCtx.idx + 2, this.tourCtx.total))}</button>`
+            : `<button class="btn btn--primary" data-act="tourStop">${esc(L.tourFinish)}</button>`
+        }
+        <button class="btn" data-act="tourStop">${esc(L.tourStopBtn)}</button>
+      </footer>`;
+    } else {
+      const next = this.data.places.find((x) => !this.discovered.has(x.id) && x.id !== p.id);
+      h += `<footer class="sheet__foot">${
+        next
+          ? `<span>${esc(L.nextPlace)} <strong>${esc(this.placeName(next))}</strong></span><button class="btn btn--primary" data-act="travel" data-id="${next.id}">${esc(L.goThere)}</button>`
+          : `<span>${esc(L.allVisitedFoot)}</span><button class="btn" data-act="journal">${esc(L.openJournalBtn)}</button>`
+      }</footer>`;
+    }
     return h;
   }
 
   private linkHTML(label: string, url?: string, cls = 'link') {
-    if (!url || url === '#') return `<span class="${cls} is-placeholder" title="Chưa gắn link">${esc(label)}</span>`;
+    if (!url || url === '#') return `<span class="${cls} is-placeholder" title="No URL">${esc(label)}</span>`;
     const ext = /^https?:/.test(url);
     return `<a class="${cls}" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${esc(label)}</a>`;
   }
 
   openJournal() {
+    const L = this.L;
     const rows = this.data.places
       .map((p) => {
         const seen = this.discovered.has(p.id);
+        const title = this.isEn ? p.titleEn : p.title;
         return `<li class="jrow${seen ? ' is-seen' : ''}">
-          <div class="jrow__text"><div class="jrow__name">${esc(p.name)}</div><div class="jrow__title">${esc(sectionLabel[p.section])}: ${esc(p.title)}</div></div>
-          <div class="jrow__acts"><button class="btn btn--small" data-act="read" data-id="${p.id}">Đọc</button><button class="btn btn--small" data-act="travel" data-id="${p.id}">Đi tới</button></div>
+          <div class="jrow__text"><div class="jrow__name">${esc(this.placeName(p))}</div><div class="jrow__title">${esc(L.sectionLabel[p.section])}: ${esc(title)}</div></div>
+          <div class="jrow__acts"><button class="btn btn--small" data-act="read" data-id="${p.id}">${esc(L.readBtn)}</button><button class="btn btn--small" data-act="travel" data-id="${p.id}">${esc(L.travelBtn)}</button></div>
         </li>`;
       })
       .join('');
-    this.openModal(`<header class="sheet__head"><div class="sheet__kicker">Nhật ký lữ khách</div><h2 id="sheet-title" class="sheet__title">Những khu vực trên đảo</h2></header><ul class="journal">${rows}</ul>`);
+    this.openModal(
+      `<header class="sheet__head"><div class="sheet__kicker">${esc(L.journalKicker)}</div><h2 id="sheet-title" class="sheet__title">${esc(L.journalTitle)}</h2></header><ul class="journal">${rows}</ul>`,
+      false,
+      'journal',
+    );
   }
 
   openMap() {
+    const L = this.L;
     const pins = this.world.places
       .map((p) => {
         const x = ((p.x + 80) / 160) * 100;
         const y = ((p.z + 80) / 160) * 100;
         const seen = this.discovered.has(p.data.id);
-        return `<button class="pin${seen ? ' is-seen' : ''}" style="left:${x}%;top:${y}%" data-act="travel" data-id="${p.data.id}"><span>${esc(p.data.name)}</span></button>`;
+        return `<button class="pin${seen ? ' is-seen' : ''}" style="left:${x}%;top:${y}%" data-act="travel" data-id="${p.data.id}"><span>${esc(this.placeName(p.data))}</span></button>`;
       })
       .join('');
     this.openModal(
-      `<header class="sheet__head"><div class="sheet__kicker">Bản đồ</div><h2 id="sheet-title" class="sheet__title">Chọn một nơi để tới</h2></header>
-       <div class="bigmap"><img alt="Bản đồ hòn đảo" src="${this.islandImg.toDataURL()}" />${pins}<span class="bigmap__you" data-el2="you"></span></div>`,
+      `<header class="sheet__head"><div class="sheet__kicker">${esc(L.mapKicker)}</div><h2 id="sheet-title" class="sheet__title">${esc(L.mapTitle)}</h2></header>
+       <div class="bigmap"><img alt="Island map" src="${this.islandImg.toDataURL()}" />${pins}<span class="bigmap__you" data-el2="you"></span></div>`,
       true,
+      'map',
     );
     const you = this.el.sheetBody.querySelector<HTMLElement>('.bigmap__you')!;
     const pp = this.playerPos;
@@ -614,41 +760,52 @@ export class UI {
   }
 
   openSettings() {
+    const L = this.L;
     const s = this.settings;
-    this.openModal(`<header class="sheet__head"><div class="sheet__kicker">Cài đặt</div><h2 id="sheet-title" class="sheet__title">Tuỳ chỉnh cách vẽ &amp; không gian</h2></header>
+    this.openModal(
+      `<header class="sheet__head"><div class="sheet__kicker">${esc(L.settingsKicker)}</div><h2 id="sheet-title" class="sheet__title">${esc(L.settingsTitle)}</h2></header>
       <div class="settings">
-        <label class="row"><span><strong>Phong cách vẽ</strong><small>Đổi chất liệu hiển thị trực tiếp bằng shader</small></span>
+        <label class="row"><span><strong>${esc(L.setLangTitle)}</strong><small>${esc(L.setLangDesc)}</small></span>
+          <select data-setting="lang">
+            <option value="vi" ${s.lang === 'vi' ? 'selected' : ''}>Tiếng Việt</option>
+            <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
+          </select></label>
+        <label class="row"><span><strong>${esc(L.setStyleTitle)}</strong><small>${esc(L.setStyleDesc)}</small></span>
           <select data-setting="style">
-            <option value="pencil" ${s.style === 'pencil' ? 'selected' : ''}>Chì màu &amp; Giấy kem</option>
-            <option value="sumi" ${s.style === 'sumi' ? 'selected' : ''}>Thủy mặc &amp; Giấy dó</option>
-            <option value="blueprint" ${s.style === 'blueprint' ? 'selected' : ''}>Bản vẽ Kỹ thuật</option>
+            <option value="pencil" ${s.style === 'pencil' ? 'selected' : ''}>${esc(L.setStyleOpts.pencil)}</option>
+            <option value="sumi" ${s.style === 'sumi' ? 'selected' : ''}>${esc(L.setStyleOpts.sumi)}</option>
+            <option value="blueprint" ${s.style === 'blueprint' ? 'selected' : ''}>${esc(L.setStyleOpts.blueprint)}</option>
           </select></label>
-        <label class="row"><span><strong>Thời gian trong ngày</strong><small>Chuyển ánh nắng, hoàng hôn hoặc đêm đèn lồng</small></span>
+        <label class="row"><span><strong>${esc(L.setTimeTitle)}</strong><small>${esc(L.setTimeDesc)}</small></span>
           <select data-setting="timeMode">
-            <option value="day" ${s.timeMode === 'day' ? 'selected' : ''}>Ban ngày</option>
-            <option value="dusk" ${s.timeMode === 'dusk' ? 'selected' : ''}>Hoàng hôn</option>
-            <option value="night" ${s.timeMode === 'night' ? 'selected' : ''}>Ban đêm</option>
-            <option value="auto" ${s.timeMode === 'auto' ? 'selected' : ''}>Tự động xoay vòng</option>
+            <option value="day" ${s.timeMode === 'day' ? 'selected' : ''}>${esc(L.setTimeOpts.day)}</option>
+            <option value="dusk" ${s.timeMode === 'dusk' ? 'selected' : ''}>${esc(L.setTimeOpts.dusk)}</option>
+            <option value="night" ${s.timeMode === 'night' ? 'selected' : ''}>${esc(L.setTimeOpts.night)}</option>
+            <option value="auto" ${s.timeMode === 'auto' ? 'selected' : ''}>${esc(L.setTimeOpts.auto)}</option>
           </select></label>
-        <label class="row"><span><strong>Âm thanh không gian</strong><small>Bước chân, lật trang giấy và gió biển</small></span><input type="checkbox" data-setting="sound" ${s.sound ? 'checked' : ''}></label>
-        <label class="row"><span><strong>Âm lượng</strong><small>Mức âm lượng tổng của hiệu ứng</small></span><input type="range" min="0" max="1" step="0.05" data-setting="volume" value="${s.volume}"></label>
-        <label class="row"><span><strong>Nét chì rung</strong><small>Nét vẽ đổi nhẹ 6 lần mỗi giây như hoạt hình vẽ tay</small></span><input type="checkbox" data-setting="boil" ${s.boil ? 'checked' : ''}></label>
-        <label class="row"><span><strong>Nhãn tên địa danh</strong><small>Hiện tên nổi trên các công trình</small></span><input type="checkbox" data-setting="labels" ${s.labels ? 'checked' : ''}></label>
-        <label class="row"><span><strong>Phông chữ dễ đọc</strong><small>Thay chữ viết tay bằng phông hệ thống</small></span><input type="checkbox" data-setting="readableFont" ${s.readableFont ? 'checked' : ''}></label>
-        <label class="row"><span><strong>Chất lượng đồ hoạ</strong><small>Chọn Nhẹ nếu máy bị nóng hoặc giật</small></span>
+        <label class="row"><span><strong>${esc(L.setSoundTitle)}</strong><small>${esc(L.setSoundDesc)}</small></span><input type="checkbox" data-setting="sound" ${s.sound ? 'checked' : ''}></label>
+        <label class="row"><span><strong>${esc(L.setVolumeTitle)}</strong><small>${esc(L.setVolumeDesc)}</small></span><input type="range" min="0" max="1" step="0.05" data-setting="volume" value="${s.volume}"></label>
+        <label class="row"><span><strong>${esc(L.setBoilTitle)}</strong><small>${esc(L.setBoilDesc)}</small></span><input type="checkbox" data-setting="boil" ${s.boil ? 'checked' : ''}></label>
+        <label class="row"><span><strong>${esc(L.setLabelsTitle)}</strong><small>${esc(L.setLabelsDesc)}</small></span><input type="checkbox" data-setting="labels" ${s.labels ? 'checked' : ''}></label>
+        <label class="row"><span><strong>${esc(L.setFontTitle)}</strong><small>${esc(L.setFontDesc)}</small></span><input type="checkbox" data-setting="readableFont" ${s.readableFont ? 'checked' : ''}></label>
+        <label class="row"><span><strong>${esc(L.setQualityTitle)}</strong><small>${esc(L.setQualityDesc)}</small></span>
           <select data-setting="quality">
-            <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>Tự động</option>
-            <option value="high" ${s.quality === 'high' ? 'selected' : ''}>Cao</option>
-            <option value="light" ${s.quality === 'light' ? 'selected' : ''}>Nhẹ</option>
+            <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>${esc(L.setQualityOpts.auto)}</option>
+            <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${esc(L.setQualityOpts.high)}</option>
+            <option value="light" ${s.quality === 'light' ? 'selected' : ''}>${esc(L.setQualityOpts.light)}</option>
           </select></label>
       </div>
-      <p class="muted">Phím tắt: WASD đi, E xem, T đổi giờ, V đổi nét vẽ, U bật/tắt âm, J nhật ký, M bản đồ, L danh sách.</p>`);
+      <p class="muted">${esc(L.settingsHint)}</p>`,
+      false,
+      'settings',
+    );
   }
 
   openList() {
+    const L = this.L;
     const o = this.data.owner;
     const totalProjects = this.data.places.reduce((acc, p) => acc + (p.section === 'project' ? 1 + (p.catalog?.length ?? 0) : 0), 0);
-    const nav = this.data.places.map((p) => `<li><a href="#doc-${p.id}">${esc(p.name)}</a></li>`).join('');
+    const nav = this.data.places.map((p) => `<li><a href="#doc-${p.id}">${esc(this.placeName(p))}</a></li>`).join('');
     const body = this.data.places
       .map(
         (p) =>
@@ -659,9 +816,10 @@ export class UI {
       )
       .join('');
     this.openModal(
-      `<header class="sheet__head"><div class="sheet__kicker">Bản xem nhanh · ${totalProjects} sản phẩm</div><h2 id="sheet-title" class="sheet__title">${esc(o.name)}</h2><div class="sheet__meta"><span>${esc(o.role)}</span><span>Zalo ${esc(o.zalo ?? '')}</span></div></header>
-       <p class="sheet__lead">${esc(o.tagline)}</p><ul class="doc__nav">${nav}</ul>${body}`,
+      `<header class="sheet__head"><div class="sheet__kicker">${esc(L.quickListKicker(totalProjects))}</div><h2 id="sheet-title" class="sheet__title">${esc(o.name)}</h2><div class="sheet__meta"><span>${esc(this.isEn ? o.roleEn : o.role)}</span><span>Zalo ${esc(o.zalo ?? '')}</span></div></header>
+       <p class="sheet__lead">${esc(this.isEn ? o.taglineEn : o.tagline)}</p><ul class="doc__nav">${nav}</ul>${body}`,
       true,
+      'list',
     );
   }
 
@@ -670,7 +828,7 @@ export class UI {
     for (const p of this.world.places) {
       const d = document.createElement('div');
       d.className = 'label';
-      d.textContent = p.data.name;
+      d.textContent = this.placeName(p.data);
       this.el.labels.appendChild(d);
       this.labels.set(p.data.id, d);
     }

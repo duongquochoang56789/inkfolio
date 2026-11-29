@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import './styles.css';
 import { portfolio } from './content/portfolio';
 import { SoundEngine } from './core/audio';
+import { t as i18n } from './core/i18n';
 import { loadSave, persist, prefersReducedMotion, type InkStyle, type Settings, type TimeMode } from './core/save';
 import { InkRenderer } from './render/ink';
 import { UI } from './ui/ui';
@@ -63,6 +64,9 @@ let pendingOpen: string | null = null;
 let stuckTime = 0;
 const keys = new Set<string>();
 
+let tourActive = false;
+let tourIdx = 0;
+
 let duskVal = settings.timeMode === 'dusk' ? 1 : 0;
 let nightVal = settings.timeMode === 'night' ? 1 : 0;
 
@@ -104,6 +108,14 @@ function cycleTime() {
   store();
 }
 
+function toggleLang() {
+  settings.lang = settings.lang === 'vi' ? 'en' : 'vi';
+  syncTourUi();
+  ui.applySettings();
+  ui.setArea(areaName());
+  store();
+}
+
 function toggleSound() {
   sound.unlock();
   settings.sound = !settings.sound;
@@ -113,26 +125,133 @@ function toggleSound() {
   store();
 }
 
+function syncTourUi() {
+  const next = places[tourIdx + 1];
+  ui.setTourState(
+    {
+      active: tourActive,
+      idx: tourIdx,
+      total: places.length,
+      nextName: next ? ui.placeName(next.data) : undefined,
+    },
+    Boolean(target && pendingOpen),
+  );
+}
+
+function startTour(startAt = 0) {
+  if (state === 'title') {
+    state = 'play';
+    ui.showGame();
+    canvas.focus();
+  }
+  if (modal) ui.close();
+  tourActive = true;
+  goTourStop(startAt);
+  ui.toast(i18n(settings.lang).tourStarted);
+}
+
+function goTourStop(idx: number) {
+  if (idx >= places.length) {
+    stopTour(true);
+    return;
+  }
+  tourIdx = idx;
+  const p = places[idx];
+  const d = Math.hypot(p.door.x - ppos.x, p.door.z - ppos.z);
+  const walkToDoor = () => {
+    target = new THREE.Vector3(p.door.x, 0, p.door.z);
+    pendingOpen = p.data.id;
+    showMarker(target);
+    syncTourUi();
+  };
+
+  if (d <= 26) {
+    walkToDoor();
+  } else {
+    void ui.fade(() => {
+      // dịch chuyển tới điểm cách cửa ~9 đơn vị rồi đi bộ nốt đoạn cuối cho sinh động
+      const len = Math.hypot(p.x, p.z) || 1;
+      const ax = p.door.x - (p.x / len) * 9.0;
+      const az = p.door.z - (p.z / len) * 9.0;
+      if (walkable(ax, az)) {
+        ppos.set(ax, terrain.height(ax, az), az);
+      } else {
+        ppos.set(0, terrain.height(0, 4), 4);
+      }
+      player.heading = Math.atan2(p.door.x - ppos.x, p.door.z - ppos.z);
+      camTarget.copy(ppos);
+      walkToDoor();
+    });
+  }
+}
+
+function arriveTourNow() {
+  if (!tourActive) return;
+  const p = places[tourIdx];
+  if (!p) return;
+  const len = Math.hypot(p.x, p.z) || 1;
+  ppos.set(p.door.x - (p.x / len) * 0.6, 0, p.door.z - (p.z / len) * 0.6);
+  ppos.y = terrain.height(ppos.x, ppos.z);
+  player.heading = Math.atan2(p.x - ppos.x, p.z - ppos.z);
+  target = null;
+  pendingOpen = null;
+  marker.visible = false;
+  camTarget.copy(ppos);
+  syncTourUi();
+  ui.openPlace(p.data.id);
+}
+
+function stopTour(completed = false, userOverride = false) {
+  if (!tourActive) return;
+  tourActive = false;
+  if (userOverride) {
+    ui.toast(i18n(settings.lang).tourStoppedFree);
+  } else if (completed) {
+    if (modal) ui.close();
+    ui.toast(i18n(settings.lang).tourCompleted);
+  } else {
+    target = null;
+    pendingOpen = null;
+    marker.visible = false;
+    if (modal) ui.close();
+  }
+  syncTourUi();
+}
+
 const ui = new UI(portfolio, world, discovered, settings, {
   onStart: () => {
     state = 'play';
     ui.showGame();
     canvas.focus();
   },
-  onTravel: (id) => travel(id),
+  onStartTour: () => startTour(0),
+  onTourNext: () => {
+    if (!tourActive) return;
+    if (modal) ui.close();
+    goTourStop(tourIdx + 1);
+  },
+  onTourArrive: arriveTourNow,
+  onTourStop: () => stopTour(tourIdx + 1 >= places.length && modal),
+  onTravel: (id) => {
+    if (tourActive) stopTour(false, true);
+    travel(id);
+  },
   onSettings: (s: Settings) => {
     Object.assign(settings, s);
     sound.setConfig(settings.sound, settings.volume);
     applyQuality();
+    ui.setArea(areaName());
     store();
   },
   onModal: (open) => {
     modal = open;
     keys.clear();
+    syncTourUi();
     if (!open) store();
   },
   onCycleStyle: cycleStyle,
   onCycleTime: cycleTime,
+  onToggleLang: toggleLang,
   onToggleSound: toggleSound,
   onClick: () => sound.click(),
   onPaper: (open) => sound.paper(open),
@@ -185,7 +304,7 @@ function placeById(id: string) {
 function travel(id: string) {
   const p = placeById(id);
   if (!p) return;
-  ui.fade(() => {
+  void ui.fade(() => {
     const len = Math.hypot(p.x, p.z) || 1;
     ppos.set(p.door.x - (p.x / len) * 0.6, 0, p.door.z - (p.z / len) * 0.6);
     ppos.y = terrain.height(ppos.x, ppos.z);
@@ -211,6 +330,7 @@ function nearestPlace(): PlaceRT | null {
 }
 
 function areaName() {
+  const L = i18n(settings.lang);
   let best: PlaceRT | null = null;
   let bd = Infinity;
   for (const p of places) {
@@ -220,10 +340,10 @@ function areaName() {
       best = p;
     }
   }
-  if (best && bd < best.radius + 9) return best.data.name;
-  if (Math.hypot(ppos.x, ppos.z) < 10) return 'Quảng trường';
-  if (terrain.info(ppos.x, ppos.z).h < 0.7 && terrain.info(ppos.x, ppos.z).m < 0.9) return 'Bờ biển';
-  return terrain.info(ppos.x, ppos.z).pd < 2.5 ? 'Đường mòn' : 'Đồng cỏ';
+  if (best && bd < best.radius + 9) return ui.placeName(best.data);
+  if (Math.hypot(ppos.x, ppos.z) < 10) return L.plaza;
+  if (terrain.info(ppos.x, ppos.z).h < 0.7 && terrain.info(ppos.x, ppos.z).m < 0.9) return L.shore;
+  return terrain.info(ppos.x, ppos.z).pd < 2.5 ? L.trail : L.meadow;
 }
 
 // ---------------- input ----------------
@@ -248,6 +368,7 @@ canvas.addEventListener('pointerup', (e) => {
     while (o && !o.userData.placeId) o = o.parent;
     const p = o ? placeById(o.userData.placeId as string) : undefined;
     if (p) {
+      if (tourActive) stopTour(false, true);
       target = new THREE.Vector3(p.door.x, 0, p.door.z);
       pendingOpen = p.data.id;
       showMarker(target);
@@ -256,6 +377,7 @@ canvas.addEventListener('pointerup', (e) => {
   }
   const hitT = raycaster.intersectObject(world.terrainMesh, false)[0];
   if (hitT && walkable(hitT.point.x, hitT.point.z)) {
+    if (tourActive) stopTour(false, true);
     target = hitT.point.clone();
     pendingOpen = null;
     showMarker(target);
@@ -287,6 +409,7 @@ window.addEventListener('keydown', (e) => {
     else if (state === 'play') ui.openSettings();
     return;
   }
+  if (k === 'b') return toggleLang();
   if (state === 'title') {
     if (k === 'enter' && document.activeElement === document.body) ui.root.querySelector<HTMLButtonElement>('[data-act="start"]')?.click();
     return;
@@ -302,10 +425,16 @@ window.addEventListener('keydown', (e) => {
   if (k === 'j') return ui.openJournal();
   if (k === 'm') return ui.openMap();
   if (k === 'l') return ui.openList();
+  if (k === 'g') {
+    if (tourActive) stopTour(false);
+    else startTour(0);
+    return;
+  }
   if (k === 't') return cycleTime();
   if (k === 'v') return cycleStyle();
   if (k === 'u') return toggleSound();
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+    if (tourActive) stopTour(false, true);
     keys.add(k);
     if (k.startsWith('arrow')) e.preventDefault();
   }
@@ -376,6 +505,7 @@ function frame() {
           if (pendingOpen) {
             const id = pendingOpen;
             pendingOpen = null;
+            syncTourUi();
             ui.openPlace(id);
           }
         } else {
@@ -387,10 +517,17 @@ function frame() {
             stuckTime += dt;
             if (stuckTime > 0.4) {
               const p = pendingOpen ? placeById(pendingOpen) : null;
-              if (p && Math.hypot(p.x - ppos.x, p.z - ppos.z) < p.radius + 3.5) ui.openPlace(p.data.id);
-              target = null;
-              pendingOpen = null;
-              marker.visible = false;
+              if (p && Math.hypot(p.x - ppos.x, p.z - ppos.z) < p.radius + 3.5) {
+                target = null;
+                pendingOpen = null;
+                marker.visible = false;
+                syncTourUi();
+                ui.openPlace(p.data.id);
+              } else {
+                target = null;
+                pendingOpen = null;
+                marker.visible = false;
+              }
               stuckTime = 0;
             }
           } else stuckTime = 0;
@@ -428,22 +565,41 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
-// deep link: /#brush-engine mở thẳng vào địa danh, /#play bỏ qua màn hình bắt đầu
-function handleHash() {
-  const id = decodeURIComponent(location.hash.slice(1));
-  if (!id) return;
-  if (state === 'title') {
-    state = 'play';
-    ui.showGame();
+// hỗ trợ chụp ảnh sạch (?clean=1) hoặc deep link (#id-dự-án?open)
+const searchParams = new URLSearchParams(location.search);
+if (searchParams.get('clean') === '1') {
+  state = 'play';
+  ui.showGame();
+  ui.setClean(true);
+  settings.style = 'pencil';
+  settings.timeMode = 'day';
+  duskVal = 0;
+  nightVal = 0;
+  ppos.set(0.8, terrain.height(0.8, -2.5), -2.5);
+  player.group.position.copy(ppos);
+  player.heading = Math.PI * 0.92;
+  camTarget.set(1.5, terrain.height(1.5, -5.5), -5.5);
+  zoom = 0.88;
+} else {
+  function handleHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    if (state === 'title') {
+      state = 'play';
+      ui.showGame();
+    }
+    if (id === 'tour') {
+      startTour(0);
+      return;
+    }
+    const p = placeById(id);
+    if (p) {
+      travel(id);
+      if (searchParams.has('open')) setTimeout(() => ui.openPlace(id), 400);
+    }
   }
-  const p = placeById(id);
-  if (p) {
-    travel(id);
-    if (new URLSearchParams(location.search).has('open')) setTimeout(() => ui.openPlace(id), 400);
-  }
+  window.addEventListener('hashchange', handleHash);
+  handleHash();
 }
-window.addEventListener('hashchange', handleHash);
-handleHash();
 
-// tiện cho kiểm thử
-(window as unknown as { __inkfolio: unknown }).__inkfolio = { travel, ui, world, sound };
+(window as unknown as { __inkfolio: unknown }).__inkfolio = { travel, startTour, stopTour, toggleLang, ui, world, sound };

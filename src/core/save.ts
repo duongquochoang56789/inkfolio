@@ -1,6 +1,7 @@
 export type Quality = 'auto' | 'high' | 'light';
 export type InkStyle = 'pencil' | 'sumi' | 'blueprint';
 export type TimeMode = 'day' | 'dusk' | 'night' | 'auto';
+export type Lang = 'vi' | 'en';
 
 export interface Settings {
   boil: boolean;
@@ -11,6 +12,7 @@ export interface Settings {
   timeMode: TimeMode;
   sound: boolean;
   volume: number;
+  lang: Lang;
 }
 
 export interface SaveData {
@@ -30,6 +32,7 @@ export const defaultSettings: Settings = {
   timeMode: 'day',
   sound: true,
   volume: 0.65,
+  lang: 'vi',
 };
 
 export function loadSave(): SaveData {
