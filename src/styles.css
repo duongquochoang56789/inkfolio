@@ -256,6 +256,28 @@ select:focus-visible {
   color: var(--ink-2);
   margin: 0 0 22px;
 }
+.title__avatar {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 12px;
+  border-radius: 50% 46% 52% 48%;
+  border: 2.5px solid var(--ink);
+  overflow: hidden;
+  background: var(--paper);
+}
+.title__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.title__quote {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--ink-2);
+  margin: -10px 0 20px;
+}
 .title__actions {
   display: flex;
   gap: 12px;
@@ -298,6 +320,14 @@ select:focus-visible {
   font-size: 22px;
   color: var(--accent);
   flex: none;
+  overflow: hidden;
+  background: var(--paper);
+}
+.profile__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .profile__top {
   display: flex;
@@ -990,6 +1020,7 @@ select:focus-visible {
   color: var(--ink-2);
 }
 .contact-form input,
+.contact-form select,
 .contact-form textarea {
   font: inherit;
   font-size: 17px;
@@ -1010,6 +1041,159 @@ select:focus-visible {
 .contact-form__status {
   font-size: 15px;
   color: var(--accent);
+}
+
+/* trích dẫn, catalog 48 dự án, bảng giá, FAQ, Zalo */
+.sheet__quote {
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-left: 3.5px solid var(--accent);
+  background: var(--paper);
+  border-radius: 0 8px 8px 0;
+  font-style: italic;
+  color: var(--ink-2);
+}
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.catalog__card {
+  padding: 12px 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-sketch-2);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.catalog__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: var(--font-hand);
+  font-size: 19px;
+  line-height: 1.2;
+}
+.catalog__cat {
+  font-size: 13px;
+  padding: 1px 8px;
+  border: 1px solid var(--ink-3);
+  border-radius: 99px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  flex: none;
+}
+.catalog__desc {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin: 0 !important;
+}
+.catalog__card .chips {
+  margin-top: auto;
+}
+.catalog__card .chips li {
+  font-size: 14px;
+  padding: 1px 8px;
+}
+.catalog__foot {
+  margin-top: 6px;
+}
+.packages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.pkg {
+  padding: 12px 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-sketch-2);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pkg__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-hand);
+}
+.pkg__head strong {
+  font-size: 20px;
+  font-weight: 400;
+}
+.pkg__price {
+  font-size: 22px;
+  color: var(--accent);
+}
+.pkg__time {
+  font-family: var(--font-hand);
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.pkg__desc {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin: 0 !important;
+}
+.pkg .ticks {
+  font-size: 15px;
+  margin-top: 4px;
+}
+.faqs {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.faq {
+  padding: 10px 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-sketch-2);
+  background: var(--paper);
+}
+.faq summary {
+  font-family: var(--font-hand);
+  font-size: 19px;
+  cursor: pointer;
+}
+.faq p {
+  margin: 8px 0 0 !important;
+  font-size: 16px;
+  color: var(--ink-2);
+}
+.zalo-box {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-sketch-2);
+  background: var(--paper);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.zalo-box__qr {
+  width: 112px;
+  height: 112px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 4px;
+  flex: none;
+}
+.zalo-box__title {
+  font-family: var(--font-hand);
+  font-size: 21px;
+}
+.zalo-box__note {
+  font-size: 15px;
+  color: var(--ink-2);
+  margin: 4px 0 10px !important;
 }
 
 /* pháo giấy hoàn thành */
@@ -1095,8 +1279,14 @@ select:focus-visible {
     padding: 2px 7px;
     min-height: 28px;
   }
-  .contact-form__grid {
+  .contact-form__grid,
+  .catalog,
+  .packages {
     grid-template-columns: 1fr;
+  }
+  .zalo-box {
+    flex-direction: column;
+    text-align: center;
   }
   .dock {
     left: 50%;

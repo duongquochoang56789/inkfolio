@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Inkfolio — Bảng Xác Nhận Nội Dung &amp; Kế Hoạch Nâng Cấp</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 13mm 13mm 15mm 13mm;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      :root {
+        --paper: #f7f1e3;
+        --paper-card: #fcf9f2;
+        --paper-soft: #efe6d3;
+        --ink: #2a2830;
+        --ink-2: #55505e;
+        --ink-3: #7d7686;
+        --accent: #b4492f;
+        --gold: #d9a441;
+        --blue: #4b69a8;
+        --green: #5b8244;
+        --line: #d6cbb4;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+        font-size: 9.5pt;
+        line-height: 1.45;
+      }
+      .serif {
+        font-family: 'Alegreya', Georgia, 'Times New Roman', serif;
+      }
+      code {
+        font-family: 'SF Mono', Menlo, Consolas, monospace;
+        font-size: 8.3pt;
+        background: var(--paper-soft);
+        padding: 1px 4px;
+        border-radius: 3px;
+        border: 1px solid var(--line);
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      /* Header trang 1 */
+      .hero {
+        background: var(--paper);
+        border: 1.8px solid var(--ink);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+      }
+      .hero__top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        border-bottom: 1.5px dashed var(--line);
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+      }
+      .hero__kicker {
+        font-size: 8pt;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: var(--accent);
+        text-transform: uppercase;
+        margin-bottom: 3px;
+      }
+      .hero__title {
+        font-family: 'Alegreya', Georgia, serif;
+        font-size: 19pt;
+        font-weight: 700;
+        line-height: 1.12;
+        color: var(--ink);
+      }
+      .hero__sub {
+        font-size: 9pt;
+        color: var(--ink-2);
+        margin-top: 4px;
+      }
+      .hero__badge {
+        background: var(--paper-card);
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 7.8pt;
+        width: 240px;
+        flex: none;
+        overflow-wrap: anywhere;
+      }
+      .hero__badge div + div {
+        margin-top: 3px;
+      }
+
+      /* Bố cục sơ đồ + hướng dẫn trang 1 */
+      .overview {
+        display: grid;
+        grid-template-columns: 1.08fr 0.92fr;
+        gap: 12px;
+        margin-bottom: 12px;
+        break-inside: avoid;
+      }
+      .panel {
+        background: var(--paper-card);
+        border: 1.5px solid var(--ink);
+        border-radius: 10px;
+        padding: 11px 12px;
+      }
+      .panel__title {
+        font-family: 'Alegreya', Georgia, serif;
+        font-size: 12pt;
+        font-weight: 700;
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .panel__title span {
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 8pt;
+        font-weight: 600;
+        color: var(--ink-2);
+      }
+      .map-wrap {
+        background: #d8e6ee;
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .map-wrap svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .legend-list {
+        margin: 6px 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 4px;
+        font-size: 8.4pt;
+      }
+      .legend-list li {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 3px 6px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+      }
+      .num {
+        display: inline-grid;
+        place-items: center;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: 99px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 7.5pt;
+        font-weight: 700;
+        flex: none;
+      }
+      .num--blue {
+        background: var(--blue);
+      }
+      .num--gold {
+        background: #b9821d;
+      }
+      .num--green {
+        background: var(--green);
+      }
+
+      /* Bảng Owner */
+      .block {
+        background: var(--paper-card);
+        border: 1.5px solid var(--ink);
+        border-radius: 10px;
+        padding: 11px 12px;
+        margin-bottom: 12px;
+        break-inside: avoid;
+      }
+      .sec-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+        border-bottom: 1.5px solid var(--ink);
+        padding-bottom: 4px;
+      }
+      .sec-head h2 {
+        font-family: 'Alegreya', Georgia, serif;
+        font-size: 13pt;
+        font-weight: 700;
+      }
+      .sec-head span {
+        font-size: 8.2pt;
+        color: var(--ink-2);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 8.4pt;
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 5px 7px;
+        vertical-align: top;
+        text-align: left;
+      }
+      th {
+        background: var(--paper);
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .hint {
+        color: var(--ink-3);
+        font-size: 8pt;
+      }
+
+      /* Thẻ 9 địa điểm */
+      .page-break {
+        break-before: page;
+      }
+      .card {
+        background: var(--paper-card);
+        border: 1.5px solid var(--ink);
+        border-radius: 10px;
+        margin-bottom: 10px;
+        overflow: hidden;
+        break-inside: avoid;
+      }
+      .card__head {
+        background: var(--paper);
+        border-bottom: 1.5px solid var(--ink);
+        padding: 7px 11px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .card__title {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-family: 'Alegreya', Georgia, serif;
+        font-size: 12pt;
+        font-weight: 700;
+      }
+      .card__meta {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        font-size: 7.8pt;
+      }
+      .tag {
+        background: var(--paper-card);
+        border: 1px solid var(--ink);
+        border-radius: 99px;
+        padding: 1px 7px;
+        font-weight: 600;
+      }
+      .tag--accent {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      .card__grid {
+        display: grid;
+        grid-template-columns: 0.96fr 1.04fr;
+      }
+      .card__col {
+        padding: 9px 11px;
+      }
+      .card__col + .card__col {
+        border-left: 1.5px dashed var(--line);
+        background: #ffffff;
+      }
+      .col-label {
+        font-size: 7.5pt;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+        margin-bottom: 5px;
+      }
+      .col-label--fill {
+        color: var(--accent);
+      }
+      .kv {
+        font-size: 8.4pt;
+        margin-bottom: 4px;
+      }
+      .kv strong {
+        color: var(--ink);
+      }
+      .bullets {
+        margin: 3px 0 4px 15px;
+        padding: 0;
+        font-size: 8.2pt;
+        color: var(--ink-2);
+      }
+      .bullets li + li {
+        margin-top: 2px;
+      }
+      .fill-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 5px;
+        font-size: 8.3pt;
+      }
+      .fill-item {
+        border-bottom: 1px dashed var(--line);
+        padding-bottom: 3px;
+      }
+      .fill-item strong {
+        display: inline-block;
+        min-width: 96px;
+        color: var(--ink);
+      }
+      .fill-item span {
+        color: var(--ink-3);
+      }
+      .note-box {
+        background: var(--paper);
+        border: 1.5px dashed var(--accent);
+        border-radius: 8px;
+        padding: 8px 11px;
+        font-size: 8.5pt;
+        margin-top: 4px;
+        break-inside: avoid;
+      }
+
+      /* Trang kế hoạch tính năng */
+      .upgrade-group {
+        background: var(--paper-card);
+        border: 1.5px solid var(--ink);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        break-inside: avoid;
+      }
+      .upgrade-group__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1.5px solid var(--line);
+        padding-bottom: 5px;
+        margin-bottom: 7px;
+      }
+      .upgrade-group__title {
+        font-family: 'Alegreya', Georgia, serif;
+        font-size: 11.8pt;
+        font-weight: 700;
+      }
+      .upgrade-list {
+        display: grid;
+        gap: 6px;
+      }
+      .u-item {
+        display: grid;
+        grid-template-columns: 18px 1fr auto;
+        gap: 8px;
+        align-items: start;
+        padding: 6px 8px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+      }
+      .checkbox {
+        width: 14px;
+        height: 14px;
+        border: 1.6px solid var(--ink);
+        border-radius: 3px;
+        background: #fff;
+        margin-top: 2px;
+      }
+      .u-item__name {
+        font-weight: 700;
+        font-size: 9pt;
+      }
+      .u-item__desc {
+        font-size: 8.2pt;
+        color: var(--ink-2);
+        margin-top: 2px;
+      }
+      .effort {
+        font-size: 7.6pt;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 99px;
+        border: 1px solid var(--ink);
+        background: #fff;
+        white-space: nowrap;
+      }
+      .footer-sign {
+        background: var(--paper);
+        border: 1.5px solid var(--ink);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 8.6pt;
+        break-inside: avoid;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ==================== TRANG 1: TỔNG QUAN & SƠ ĐỒ ==================== -->
+    <section class="hero">
+      <div class="hero__top">
+        <div>
+          <div class="hero__kicker">Inkfolio · Tài liệu chốt nội dung &amp; lộ trình nâng cấp</div>
+          <h1 class="hero__title">Bảng Xác Nhận Nội Dung 9 Điểm Trên Đảo</h1>
+          <p class="hero__sub">
+            Mỗi công trình trên đảo tương ứng với một mục thông tin thật của anh. Anh đối chiếu từng điểm dưới đây và gửi lại nội dung muốn thay.
+          </p>
+        </div>
+        <div class="hero__badge">
+          <div><strong>Bản đang chạy online:</strong></div>
+          <div><code>duongquochoang56789.github.io/inkfolio</code></div>
+          <div><strong>File dữ liệu gốc:</strong> <code>src/content/portfolio.ts</code></div>
+        </div>
+      </div>
+      <div style="font-size: 8.5pt; color: var(--ink-2)">
+        <strong>Nguyên tắc nhanh:</strong> Anh có thể <strong>giữ nguyên 9 điểm</strong>, <strong>bớt</strong> hoặc <strong>thêm công trình mới</strong> (hệ thống tự động chia vòng tròn và vẽ đường mòn nối từ Quảng trường tới từng điểm). Những chỗ nào anh chưa muốn gắn link có thể để trống.
+      </div>
+    </section>
+
+    <section class="overview">
+      <div class="panel">
+        <div class="panel__title">
+          Sơ đồ thực tế 9 địa điểm trên đảo
+          <span>Góc trên = Hướng Bắc (-Z)</span>
+        </div>
+        <div class="map-wrap">
+          <svg viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg">
+            <!-- Nước biển -->
+            <rect width="360" height="320" fill="#cbe0eb" />
+            <!-- Gợn sóng nhẹ -->
+            <path d="M22 44q18-5 36 0M285 52q20-5 40 0M30 278q22-5 44 0M275 286q18-5 36 0" stroke="#7ea6bd" stroke-width="1.5" fill="none" stroke-linecap="round" />
+            <!-- Đảo đất (bờ tự nhiên quanh bán kính ~57, scale ~2.4px/unit, tâm 180,152) -->
+            <path
+              d="M180 28 C236 26, 286 58, 304 108 C320 152, 305 212, 266 254 C228 292, 162 296, 114 268 C66 240, 44 188, 52 136 C60 80, 118 30, 180 28 Z"
+              fill="#b8cb8a"
+              stroke="#2a2830"
+              stroke-width="2.2"
+            />
+            <!-- Vành cát bờ biển -->
+            <path
+              d="M180 33 C232 31, 280 61, 297 109 C312 151, 298 208, 261 248 C225 284, 163 288, 118 262 C72 235, 51 186, 59 136 C67 83, 121 35, 180 33 Z"
+              fill="none"
+              stroke="#e5d7b0"
+              stroke-width="5"
+              opacity="0.85"
+            />
+            <!-- Đường mòn từ Quảng trường (180,152) tới 9 điểm -->
+            <!-- Scale: x' = 180 + x*2.35, y' = 152 + z*2.35 -->
+            <g stroke="#d5bc90" stroke-width="5.5" stroke-linecap="round" fill="none">
+              <path d="M180 152 Q174 136 180 121" />
+              <path d="M180 152 Q204 132 221 103" />
+              <path d="M180 152 Q222 140 266 137" />
+              <path d="M180 152 Q212 162 235 184" />
+              <path d="M180 152 Q192 204 217 254" />
+              <path d="M180 152 Q165 184 158 212" />
+              <path d="M180 152 Q144 182 105 195" />
+              <path d="M180 152 Q146 140 118 141" />
+              <path d="M180 152 Q155 112 124 85" />
+            </g>
+            <!-- Quảng trường trung tâm -->
+            <circle cx="180" cy="152" r="17" fill="#d9d1c2" stroke="#2a2830" stroke-width="1.6" />
+            <text x="180" y="155" text-anchor="middle" font-size="7.5" font-weight="700" fill="#2a2830">Tâm</text>
+
+            <!-- 9 điểm đánh số -->
+            <!-- 1: Nhà Mực (0,-13) -> (180, 121) -->
+            <g transform="translate(180,121)">
+              <circle r="10" fill="#b4492f" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">1</text>
+              <text y="-14" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2a2830">Nhà Mực</text>
+            </g>
+            <!-- 2: Xưởng Shader (17.4,-20.7) -> (221, 103) -->
+            <g transform="translate(221,103)">
+              <circle r="10" fill="#4b69a8" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">2</text>
+              <text x="13" y="-6" text-anchor="start" font-size="8.2" font-weight="700" fill="#2a2830">Xưởng Shader</text>
+            </g>
+            <!-- 3: Đài Thiên Văn (36.4,-6.4) -> (266, 137) -->
+            <g transform="translate(266,137)">
+              <circle r="10" fill="#4b69a8" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">3</text>
+              <text y="-13" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2a2830">Đài Thiên Văn</text>
+            </g>
+            <!-- 4: Cối Xay Gió (23.4,13.5) -> (235, 184) -->
+            <g transform="translate(235,184)">
+              <circle r="10" fill="#4b69a8" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">4</text>
+              <text x="13" y="4" text-anchor="start" font-size="8.2" font-weight="700" fill="#2a2830">Cối Xay Gió</text>
+            </g>
+            <!-- 5: Ngọn Hải Đăng (15.7,43.2) -> (217, 254) -->
+            <g transform="translate(217,254)">
+              <circle r="10" fill="#4b69a8" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">5</text>
+              <text x="13" y="4" text-anchor="start" font-size="8.2" font-weight="700" fill="#2a2830">Ngọn Hải Đăng</text>
+            </g>
+            <!-- 6: Thư Viện Cổ (-9.2,25.4) -> (158, 212) -->
+            <g transform="translate(158,212)">
+              <circle r="10" fill="#4b69a8" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">6</text>
+              <text y="20" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2a2830">Thư Viện Cổ</text>
+            </g>
+            <!-- 7: Chợ Kỹ Năng (-32,18.5) -> (105, 195) -->
+            <g transform="translate(105,195)">
+              <circle r="10" fill="#b9821d" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">7</text>
+              <text y="20" text-anchor="middle" font-size="8.2" font-weight="700" fill="#2a2830">Chợ Kỹ Năng</text>
+            </g>
+            <!-- 8: Đường Hành Trình (-26.6,-4.7) -> (118, 141) -->
+            <g transform="translate(118,141)">
+              <circle r="10" fill="#5b8244" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">8</text>
+              <text x="-13" y="3" text-anchor="end" font-size="8.2" font-weight="700" fill="#2a2830">Hành Trình</text>
+            </g>
+            <!-- 9: Bưu Điện (-23.8,-28.3) -> (124, 85) -->
+            <g transform="translate(124,85)">
+              <circle r="10" fill="#b4492f" stroke="#fff" stroke-width="1.5" />
+              <text y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">9</text>
+              <text x="12" y="-7" text-anchor="start" font-size="8.2" font-weight="700" fill="#2a2830">Bưu Điện</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__title">Vai trò từng điểm trên đảo <span>9 công trình</span></div>
+        <ul class="legend-list">
+          <li><span class="num">1</span><div><strong>Nhà Mực</strong> (<code>cottage</code>) · Giới thiệu bản thân ngay hướng Bắc quảng trường</div></li>
+          <li><span class="num num--blue">2</span><div><strong>Xưởng Shader</strong> (<code>workshop</code>) · Dự án nổi bật #1 (có ảnh preview)</div></li>
+          <li><span class="num num--blue">3</span><div><strong>Đài Thiên Văn</strong> (<code>observatory</code>) · Dự án nổi bật #2 (có ảnh preview)</div></li>
+          <li><span class="num num--blue">4</span><div><strong>Cối Xay Gió</strong> (<code>windmill</code>) · Dự án #3 (web / thương hiệu / sản phẩm)</div></li>
+          <li><span class="num num--blue">5</span><div><strong>Ngọn Hải Đăng</strong> (<code>lighthouse</code>) · Dự án #4 (nằm sát mũi biển phía Nam)</div></li>
+          <li><span class="num num--blue">6</span><div><strong>Thư Viện Cổ</strong> (<code>library</code>) · Dự án #5 hoặc Blog / Sổ tay / Tài liệu chia sẻ</div></li>
+          <li><span class="num num--gold">7</span><div><strong>Chợ Kỹ Năng</strong> (<code>market</code>) · 4 sạp hàng tương ứng 4 nhóm kỹ năng</div></li>
+          <li><span class="num num--green">8</span><div><strong>Đường Hành Trình</strong> (<code>milestones</code>) · Dãy cột mốc kinh nghiệm &amp; học vấn</div></li>
+          <li><span class="num">9</span><div><strong>Bưu Điện</strong> (<code>postoffice</code>) · Email, CV PDF, MXH &amp; form gửi thư</div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="sec-head">
+        <h2>Phần 0 — Hồ sơ Chủ đảo (<code>owner</code>)</h2>
+        <span>Hiển thị ở Màn hình bắt đầu, Thẻ góc trên-trái &amp; Bản xem nhanh</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 17%">Trường</th>
+            <th style="width: 33%">Giá trị mẫu hiện tại</th>
+            <th style="width: 50%">Thông tin thật của anh &amp; Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>name</code> / <code>initials</code></td>
+            <td>Minh An · <code>MA</code></td>
+            <td>Tên hiển thị chính &amp; 2 chữ cái viết tắt trong vòng tròn avatar.</td>
+          </tr>
+          <tr>
+            <td><code>role</code></td>
+            <td>Creative developer</td>
+            <td>Chức danh ngắn (1–4 từ, ví dụ: <em>AI Engineer / Product Builder / Designer</em>).</td>
+          </tr>
+          <tr>
+            <td><code>tagline</code></td>
+            <td>Một hòn đảo nhỏ vẽ bằng bút mực. Mỗi ngôi nhà là một dự án.</td>
+            <td>1–2 câu mô tả đắt giá hiện ngay giữa màn hình mở đầu.</td>
+          </tr>
+          <tr>
+            <td><code>location</code></td>
+            <td>Hà Nội, Việt Nam</td>
+            <td>Thành phố / Quốc gia hiện trong Bản xem nhanh (<code>L</code>).</td>
+          </tr>
+          <tr>
+            <td><code>email</code> / <code>cvUrl</code></td>
+            <td><code>hello@example.com</code> · <code>(chưa gắn CV)</code></td>
+            <td>Email nhận liên hệ + file <code>cv.pdf</code> (nếu có, nút Tải CV tự hiện ở Bưu Điện).</td>
+          </tr>
+          <tr>
+            <td><code>formEndpoint</code></td>
+            <td><code>(trống → mở app Mail)</code></td>
+            <td>Link Formspree / Web3Forms nếu muốn khách gửi thư trực tiếp trên web.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ==================== TRANG 2: ĐIỂM #1 ĐẾN #4 ==================== -->
+    <div class="page-break"></div>
+    <div class="sec-head">
+      <h2>Phần 1 — Chi tiết từng điểm trên đảo (#1 → #4)</h2>
+      <span>Cột trái: đang hiển thị · Cột phải: cần anh điền / xác nhận</span>
+    </div>
+
+    <!-- #1 Nhà Mực -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num">1</span> Nhà Mực — Giới thiệu bản thân</div>
+        <div class="card__meta">
+          <span class="tag">kind: cottage</span>
+          <span class="tag tag--accent">section: about</span>
+          <span class="tag">/#about</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Tiêu đề:</strong> Xin chào, mình là Minh An</div>
+          <div class="kv"><strong>Vai trò:</strong> Creative developer, Hà Nội</div>
+          <div class="kv"><strong>Tóm tắt:</strong> Mình làm những sản phẩm web có cảm giác "được làm ra bằng tay"...</div>
+          <div class="kv"><strong>Đoạn chi tiết:</strong> 2 đoạn kể gu làm sản phẩm &amp; lời mời dạo đảo.</div>
+          <div class="kv"><strong>3 điểm quan tâm:</strong> WebGL/shader · Thiết kế hệ thống · Sản phẩm nhỏ làm kỹ.</div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Tên ngôi nhà:</strong> <span>Giữ "Nhà Mực" hay đổi tên khác?</span></li>
+            <li class="fill-item"><strong>Câu chào / Title:</strong> <span>VD: "Xin chào, mình là [Tên anh]"</span></li>
+            <li class="fill-item"><strong>Tóm tắt (1–2 câu):</strong> <span>Anh đang làm gì và tạo ra giá trị gì?</span></li>
+            <li class="fill-item"><strong>Câu chuyện (1–2 đoạn):</strong> <span>Triết lý làm việc hoặc thế mạnh cốt lõi.</span></li>
+            <li class="fill-item"><strong>3 gạch đầu dòng:</strong> <span>3 lĩnh vực/mục tiêu anh tâm đắc nhất.</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #2 Xưởng Shader -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--blue">2</span> Xưởng Shader — Dự án nổi bật #1</div>
+        <div class="card__meta">
+          <span class="tag">kind: workshop</span>
+          <span class="tag tag--accent">section: project</span>
+          <span class="tag">/#brush-engine</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Tên dự án:</strong> Brush Engine (2026 · Tác giả, kỹ sư đồ hoạ)</div>
+          <div class="kv"><strong>Tóm tắt:</strong> Bộ render biến cảnh 3D thành tranh bút mực và chì màu.</div>
+          <div class="kv"><strong>Ảnh minh hoạ:</strong> Có (<code>./previews/brush-engine.svg</code>)</div>
+          <div class="kv"><strong>Tags:</strong> <code>WebGL2</code> <code>GLSL</code> <code>Three.js</code> <code>TypeScript</code></div>
+          <div class="kv"><strong>Links:</strong> Bản demo · Mã nguồn (hiện đang là <code>#</code>)</div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Tên địa danh / Dự án:</strong> <span>(Hợp dự án kỹ thuật, công cụ AI, phần mềm)</span></li>
+            <li class="fill-item"><strong>Năm &amp; Vai trò:</strong> <span>VD: 2026 · Founder / Lead Dev</span></li>
+            <li class="fill-item"><strong>Tóm tắt + 2–3 điểm nhấn:</strong> <span>Bài toán đã giải, kết quả/số liệu thật</span></li>
+            <li class="fill-item"><strong>Ảnh chụp màn hình:</strong> <span>Tỷ lệ ~16:9 (PNG/JPG/SVG)</span></li>
+            <li class="fill-item"><strong>Tags &amp; Link thật:</strong> <span>URL Demo / GitHub / Video</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #3 Đài Thiên Văn -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--blue">3</span> Đài Thiên Văn — Dự án nổi bật #2</div>
+        <div class="card__meta">
+          <span class="tag">kind: observatory</span>
+          <span class="tag tag--accent">section: project</span>
+          <span class="tag">/#skyline</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Tên dự án:</strong> Skyline Dashboard (2025 · Thiết kế &amp; frontend)</div>
+          <div class="kv"><strong>Tóm tắt:</strong> Bảng điều khiển dữ liệu thời gian thực cho đội vận hành.</div>
+          <div class="kv"><strong>Ảnh minh hoạ:</strong> Có (<code>./previews/skyline.svg</code>)</div>
+          <div class="kv"><strong>Tags:</strong> <code>React</code> <code>D3</code> <code>Design system</code></div>
+          <div class="kv"><strong>Links:</strong> Case study (hiện là <code>#</code>)</div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Tên địa danh / Dự án:</strong> <span>(Hợp dự án dữ liệu, dashboard, phân tích)</span></li>
+            <li class="fill-item"><strong>Năm &amp; Vai trò:</strong> <span>Thời gian thực hiện &amp; đóng góp của anh</span></li>
+            <li class="fill-item"><strong>Tóm tắt + Điểm nhấn:</strong> <span>Vấn đề thực tế &amp; kết quả đạt được</span></li>
+            <li class="fill-item"><strong>Ảnh chụp + Link thật:</strong> <span>Ảnh UI / Link sản phẩm hoặc Case study</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #4 Cối Xay Gió -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--blue">4</span> Cối Xay Gió — Dự án #3</div>
+        <div class="card__meta">
+          <span class="tag">kind: windmill</span>
+          <span class="tag tag--accent">section: project</span>
+          <span class="tag">/#mua-gat</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Tên dự án:</strong> Mùa Gặt (2025 · Nhận diện &amp; website)</div>
+          <div class="kv"><strong>Tóm tắt:</strong> Thương hiệu và cửa hàng trực tuyến cho hợp tác xã nông sản.</div>
+          <div class="kv"><strong>Tags:</strong> <code>Branding</code> <code>Astro</code> <code>E-commerce</code></div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Tên địa danh / Dự án:</strong> <span>(Hợp dự án thương mại, web, tự động hoá)</span></li>
+            <li class="fill-item"><strong>Năm, Vai trò &amp; Tóm tắt:</strong> <span>Mô tả 1–2 câu + 2–3 điểm nhấn</span></li>
+            <li class="fill-item"><strong>Ảnh (tuỳ chọn) &amp; Link:</strong> <span>Website thật / Behance / GitHub</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== TRANG 3: ĐIỂM #5 ĐẾN #9 ==================== -->
+    <div class="page-break"></div>
+    <div class="sec-head">
+      <h2>Phần 1 (tiếp) — Chi tiết các điểm còn lại (#5 → #9)</h2>
+      <span>Dự án, Thư viện, Kỹ năng, Hành trình &amp; Liên hệ</span>
+    </div>
+
+    <!-- #5 Ngọn Hải Đăng -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--blue">5</span> Ngọn Hải Đăng — Dự án #4 (Mũi biển)</div>
+        <div class="card__meta">
+          <span class="tag">kind: lighthouse</span>
+          <span class="tag tag--accent">section: project</span>
+          <span class="tag">/#hai-dang</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Tên dự án:</strong> Hải Đăng (2024 · Sản phẩm cá nhân)</div>
+          <div class="kv"><strong>Tóm tắt:</strong> Ứng dụng nhắc việc nhẹ nhàng cho người làm tự do.</div>
+          <div class="kv"><strong>Tags:</strong> <code>React Native</code> <code>SQLite</code> <code>Product</code></div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Tên địa danh / Dự án:</strong> <span>(Hợp app mobile, sản phẩm tâm huyết nhất)</span></li>
+            <li class="fill-item"><strong>Năm, Vai trò &amp; Tóm tắt:</strong> <span>Mô tả + Điểm nhấn + Ảnh + Link</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #6 Thư Viện Cổ -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--blue">6</span> Thư Viện Cổ — Dự án #5 / Tri thức &amp; Viết lách</div>
+        <div class="card__meta">
+          <span class="tag">kind: library</span>
+          <span class="tag tag--accent">section: project</span>
+          <span class="tag">/#so-tay</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Tên dự án:</strong> Sổ Tay Mở (2023 đến nay · Tác giả)</div>
+          <div class="kv"><strong>Tóm tắt:</strong> Loạt bài viết về thiết kế, shader và làm sản phẩm nhỏ.</div>
+          <div class="kv"><strong>Tags:</strong> <code>Writing</code> <code>Teaching</code></div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Gợi ý dùng:</strong> <span>Blog, Kênh chia sẻ, Second Brain Obsidian, hoặc Dự án #5</span></li>
+            <li class="fill-item"><strong>Nội dung thật:</strong> <span>Tên, chủ đề chia sẻ, các bài/tài liệu tiêu biểu &amp; link</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #7 Chợ Kỹ Năng -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--gold">7</span> Chợ Kỹ Năng — Bộ kỹ năng chuyên môn</div>
+        <div class="card__meta">
+          <span class="tag">kind: market</span>
+          <span class="tag tag--accent">section: skills</span>
+          <span class="tag">/#skills</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại (4 nhóm)</div>
+          <ul class="bullets">
+            <li><strong>Đồ hoạ:</strong> WebGL2, GLSL, Three.js, Canvas 2D</li>
+            <li><strong>Frontend:</strong> TypeScript, React, Astro, Vite, CSS hiện đại</li>
+            <li><strong>Thiết kế:</strong> Figma, Design system, Motion, Typography</li>
+            <li><strong>Cách làm:</strong> Phỏng vấn người dùng, Prototype nhanh, Tài liệu</li>
+          </ul>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Nhóm 1:</strong> <span>(VD: AI &amp; Automation / Backend / ...)</span></li>
+            <li class="fill-item"><strong>Nhóm 2:</strong> <span>(VD: Frontend &amp; Creative Coding / ...)</span></li>
+            <li class="fill-item"><strong>Nhóm 3:</strong> <span>(VD: Công cụ &amp; Hạ tầng / Thiết kế / ...)</span></li>
+            <li class="fill-item"><strong>Nhóm 4:</strong> <span>(VD: Tư duy sản phẩm / Làm việc nhóm / ...)</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #8 Đường Hành Trình -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num num--green">8</span> Đường Hành Trình — Kinh nghiệm &amp; Học vấn</div>
+        <div class="card__meta">
+          <span class="tag">kind: milestones</span>
+          <span class="tag tag--accent">section: experience</span>
+          <span class="tag">/#journey</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại (4 cột mốc)</div>
+          <ul class="bullets">
+            <li><strong>2024 – nay:</strong> Creative developer tự do</li>
+            <li><strong>2021 – 2024:</strong> Frontend engineer (mẫu)</li>
+            <li><strong>2019 – 2021:</strong> Designer kiêm developer (mẫu)</li>
+            <li><strong>2015 – 2019:</strong> Cử nhân CNTT (mẫu)</li>
+          </ul>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>3–5 cột mốc:</strong> <span>Gồm: Khoảng thời gian · Chức danh · Công ty/Trường · 1 câu thành tựu chính</span></li>
+            <li class="fill-item"><strong>Thứ tự:</strong> <span>Mới nhất ở trên cùng (hoặc theo mạch kể chuyện của anh)</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- #9 Bưu Điện -->
+    <article class="card">
+      <div class="card__head">
+        <div class="card__title"><span class="num">9</span> Bưu Điện — Liên hệ &amp; Kết nối</div>
+        <div class="card__meta">
+          <span class="tag">kind: postoffice</span>
+          <span class="tag tag--accent">section: contact</span>
+          <span class="tag">/#contact</span>
+        </div>
+      </div>
+      <div class="card__grid">
+        <div class="card__col">
+          <div class="col-label">Nội dung mẫu hiện tại</div>
+          <div class="kv"><strong>Kênh mẫu:</strong> Email (<code>hello@example.com</code>) · GitHub · LinkedIn</div>
+          <div class="kv"><strong>Tiện ích sẵn có:</strong> Nút Chép email 1 chạm, nút Tải CV (ẩn khi chưa gắn), Form Gửi lời nhắn nhanh.</div>
+        </div>
+        <div class="card__col">
+          <div class="col-label col-label--fill">Thông tin thật cần anh cung cấp</div>
+          <ul class="fill-list">
+            <li class="fill-item"><strong>Email + MXH:</strong> <span>Email thật, GitHub, LinkedIn, Facebook, Zalo/Telegram...</span></li>
+            <li class="fill-item"><strong>File CV PDF:</strong> <span>Gửi file hoặc link (nếu muốn có nút Tải CV)</span></li>
+            <li class="fill-item"><strong>Lời mời kết thúc:</strong> <span>VD: "Đang mở nhận dự án freelance / hợp tác AI..."</span></li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== TRANG 4: KẾ HOẠCH TÍNH NĂNG NÂNG CẤP ==================== -->
+    <div class="page-break"></div>
+    <div class="sec-head">
+      <h2>Phần 2 — Đề Xuất Tính Năng Nâng Cấp Tiếp Theo</h2>
+      <span>Anh tick chọn những món muốn làm cùng đợt cập nhật nội dung</span>
+    </div>
+
+    <section class="upgrade-group">
+      <div class="upgrade-group__head">
+        <div class="upgrade-group__title">Nhóm A — Nên làm ngay cùng lúc thay dữ liệu thật</div>
+        <span class="tag tag--accent">Tác động cao · Gọn nhẹ</span>
+      </div>
+      <div class="upgrade-list">
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">1. Ảnh bìa chia sẻ mạng xã hội (<code>og:image</code> 1200×630)</div>
+            <div class="u-item__desc">Chụp ảnh đẹp từ chính hòn đảo mang tên anh để khi dán link lên Facebook, Zalo, LinkedIn có thumbnail bắt mắt.</div>
+          </div>
+          <span class="effort">15 phút</span>
+        </div>
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">2. Gallery nhiều ảnh + Lightbox phóng to (hỗ trợ GIF/Video ngắn)</div>
+            <div class="u-item__desc">Cho phép mỗi dự án gắn 2–4 ảnh trượt ngang và bấm phóng to toàn màn hình để xem rõ giao diện sản phẩm.</div>
+          </div>
+          <span class="effort">~1 giờ</span>
+        </div>
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">3. Gắn gửi thư thật tại Bưu Điện + nút Tải CV PDF</div>
+            <div class="u-item__desc">Nối form liên hệ qua Web3Forms / Formspree để nhận tin nhắn thẳng vào email mà không bật app Mail ngoài.</div>
+          </div>
+          <span class="effort">20 phút</span>
+        </div>
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">4. Chuyển đổi song ngữ Việt / Anh (<code>VI | EN</code>)</div>
+            <div class="u-item__desc">Một nút bấm ở góc HUD giúp khách nước ngoài hoặc nhà tuyển dụng quốc tế xem trọn bộ nội dung bằng tiếng Anh.</div>
+          </div>
+          <span class="effort">~1.5 giờ</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="upgrade-group">
+      <div class="upgrade-group__head">
+        <div class="upgrade-group__title">Nhóm B — Tăng độ sống động &amp; trải nghiệm khám phá</div>
+        <span class="tag">Cấp 2 · Gây ấn tượng</span>
+      </div>
+      <div class="upgrade-list">
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">5. Thế giới có sức sống: Đom đóm ban đêm, lá bay &amp; thú cưng đi theo</div>
+            <div class="u-item__desc">Đom đóm lập lòe quanh đèn đường vào ban đêm, lá rơi nhẹ từ tán cây, và một chú mèo/chim giấy nhỏ chạy theo chân nhân vật.</div>
+          </div>
+          <span class="effort">~2 giờ</span>
+        </div>
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">6. Chế độ "Dẫn đường tự động" (Guided Tour)</div>
+            <div class="u-item__desc">Thêm nút "Dẫn mình đi xem": nhân vật tự động đi qua các dự án tiêu biểu nhất và tự mở thẻ giới thiệu, rất hợp cho người xem lười điều khiển.</div>
+          </div>
+          <span class="effort">~1.5 giờ</span>
+        </div>
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">7. Bong bóng thoại 1 dòng khi đi ngang công trình</div>
+            <div class="u-item__desc">Khi lại gần chưa cần bấm <code>E</code>, công trình hiện nhẹ một câu kết quả ấn tượng (VD: <em>"Giảm 40% thời gian xử lý"</em>) để kích thích bấm xem.</div>
+          </div>
+          <span class="effort">~45 phút</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="upgrade-group">
+      <div class="upgrade-group__head">
+        <div class="upgrade-group__title">Nhóm C — Đột phá giai đoạn tiếp theo</div>
+        <span class="tag">Cấp 3–4 · Mở rộng</span>
+      </div>
+      <div class="upgrade-list">
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">8. Trợ lý AI của anh đứng trước Nhà Mực</div>
+            <div class="u-item__desc">Khách bấm trò chuyện và hỏi bất kỳ câu nào về kinh nghiệm/dự án; AI trả lời ngắn gọn đúng dữ liệu và tự dẫn nhân vật tới đúng ngôi nhà liên quan.</div>
+          </div>
+          <span class="effort">~3–4 giờ</span>
+        </div>
+        <div class="u-item">
+          <div class="checkbox"></div>
+          <div>
+            <div class="u-item__name">9. Sổ lưu bút (Guestbook) tại Bưu Điện</div>
+            <div class="u-item__desc">Cho phép bạn bè và khách ghé thăm ký tên để lại lời nhắn giấy note gắn trên bảng thông báo của Bưu Điện (dùng backend nhẹ Cloudflare/Supabase).</div>
+          </div>
+          <span class="effort">~3 giờ</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-sign">
+      <strong>Cách phản hồi nhanh nhất cho em ở bước tiếp theo:</strong><br />
+      Anh chỉ cần nhắn lại theo mẫu gọn: <strong>(1) Hồ sơ chủ đảo</strong> + <strong>(2) Nội dung các điểm #1 → #9</strong> (hoặc gửi file CV/ảnh của anh để em tự phân bổ vào 9 điểm) + <strong>(3) Số thứ tự các tính năng muốn làm thêm</strong> (VD: <em>"Làm mục 1, 2, 3, 5"</em>). Em sẽ cập nhật code, build và xuất bản đè lên link GitHub Pages ngay.
+    </div>
+  </body>
+</html>
