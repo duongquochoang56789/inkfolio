@@ -6,6 +6,8 @@ import { t as i18n } from './core/i18n';
 import { loadSave, persist, prefersReducedMotion, type InkStyle, type Settings, type TimeMode } from './core/save';
 import { InkRenderer } from './render/ink';
 import { UI } from './ui/ui';
+import { HOUSE_DOOR_POS, InkChaser } from './world/chaser';
+import { HoangInterior, type RoomHotspot } from './world/interior';
 import { Player } from './world/player';
 import { buildWorld, type PlaceRT } from './world/world';
 
@@ -13,6 +15,8 @@ const canvas = document.getElementById('view') as HTMLCanvasElement;
 const save = loadSave();
 const discovered = new Set(save.discovered);
 const settings = save.settings;
+let introDone = save.introDone;
+
 const sound = new SoundEngine();
 sound.setConfig(settings.sound, settings.volume);
 
@@ -34,9 +38,12 @@ renderer.autoClear = false;
 
 const world = buildWorld(portfolio.places);
 const { scene, terrain, places, colliders } = world;
+const chaser = new InkChaser(scene);
+const interior = new HoangInterior();
 
 const camera = new THREE.PerspectiveCamera(36, 1, 2, 220);
 const CAM_OFF = new THREE.Vector3(0, 21, 17.5);
+const CAM_OFF_INDOOR = new THREE.Vector3(0, 11.5, 10.2);
 let zoom = 1;
 const camTarget = new THREE.Vector3(0, 0, 4);
 
@@ -58,9 +65,12 @@ const ink = new InkRenderer(renderer, scene, camera);
 
 // ---------------- trạng thái ----------------
 let state: 'title' | 'play' = 'title';
+let loc: 'island' | 'interior' = 'island';
 let modal = false;
+let transitioning = false;
 let target: THREE.Vector3 | null = null;
 let pendingOpen: string | null = null;
+let pendingHotspot: RoomHotspot | null = null;
 let stuckTime = 0;
 const keys = new Set<string>();
 
@@ -138,7 +148,106 @@ function syncTourUi() {
   );
 }
 
+// ---------------- Quái Mực & chuyển cảnh Nhà Hoàng ----------------
+function startChase(resetPos = false) {
+  if (loc === 'interior') {
+    interior.scene.remove(player.group);
+    scene.add(player.group);
+    loc = 'island';
+    ui.setIndoorMode(false);
+  }
+  if (resetPos) {
+    ppos.set(0, terrain.height(0, 4), 4);
+    player.group.position.copy(ppos);
+    player.heading = Math.PI;
+    camTarget.copy(ppos);
+  }
+  target = null;
+  pendingOpen = null;
+  pendingHotspot = null;
+  marker.visible = false;
+  chaser.start((x, z) => terrain.height(x, z));
+  ui.setChaseBar(true);
+  ui.setArea(areaName());
+  sound.roar();
+}
+
+function skipChase() {
+  chaser.stop();
+  ui.setChaseBar(false);
+  introDone = true;
+  store();
+}
+
+async function enterHouse(fromChase = false) {
+  if (transitioning || loc === 'interior') return;
+  transitioning = true;
+  chaser.stop();
+  ui.setChaseBar(false);
+  target = null;
+  pendingOpen = null;
+  pendingHotspot = null;
+  marker.visible = false;
+  sound.doorShut();
+
+  await ui.fade(() => {
+    scene.remove(player.group);
+    interior.scene.add(player.group);
+    loc = 'interior';
+    ppos.set(0, 0, 2.75);
+    player.group.position.copy(ppos);
+    player.heading = Math.PI;
+    camTarget.set(0, 0, 0.2);
+    ui.setIndoorMode(true, interior.hotspots);
+    ui.setArea(i18n(settings.lang).insideArea);
+
+    if (fromChase) {
+      introDone = true;
+      if (!discovered.has('about')) {
+        discovered.add('about');
+        ui.updateProgress();
+      }
+      store();
+      interior.playWindowGag();
+      ui.toast(i18n(settings.lang).chaseSafe);
+    }
+  });
+  transitioning = false;
+}
+
+async function exitHouse() {
+  if (transitioning || loc === 'island') return;
+  transitioning = true;
+  target = null;
+  pendingOpen = null;
+  pendingHotspot = null;
+  marker.visible = false;
+  sound.doorOpen();
+
+  await ui.fade(() => {
+    interior.scene.remove(player.group);
+    scene.add(player.group);
+    loc = 'island';
+    ppos.set(0, terrain.height(0, -7.2), -7.2);
+    player.group.position.copy(ppos);
+    player.heading = 0;
+    camTarget.copy(ppos);
+    ui.setIndoorMode(false);
+    ui.setArea(areaName());
+  });
+  transitioning = false;
+}
+
+function triggerRoomAction(action: RoomHotspot['action']) {
+  if (action === 'exit') void exitHouse();
+  else if (action === 'about') ui.openPlace('about');
+  else if (action === 'list') ui.openList();
+  else if (action === 'services') ui.openPlace('services');
+  else if (action === 'contact') ui.openPlace('contact');
+}
+
 function startTour(startAt = 0) {
+  if (chaser.active) skipChase();
   if (state === 'title') {
     state = 'play';
     ui.showGame();
@@ -150,11 +259,21 @@ function startTour(startAt = 0) {
   ui.toast(i18n(settings.lang).tourStarted);
 }
 
+function ensureIsland() {
+  if (loc === 'interior') {
+    interior.scene.remove(player.group);
+    scene.add(player.group);
+    loc = 'island';
+    ui.setIndoorMode(false);
+  }
+}
+
 function goTourStop(idx: number) {
   if (idx >= places.length) {
     stopTour(true);
     return;
   }
+  ensureIsland();
   tourIdx = idx;
   const p = places[idx];
   const d = Math.hypot(p.door.x - ppos.x, p.door.z - ppos.z);
@@ -169,15 +288,11 @@ function goTourStop(idx: number) {
     walkToDoor();
   } else {
     void ui.fade(() => {
-      // dịch chuyển tới điểm cách cửa ~9 đơn vị rồi đi bộ nốt đoạn cuối cho sinh động
       const len = Math.hypot(p.x, p.z) || 1;
       const ax = p.door.x - (p.x / len) * 9.0;
       const az = p.door.z - (p.z / len) * 9.0;
-      if (walkable(ax, az)) {
-        ppos.set(ax, terrain.height(ax, az), az);
-      } else {
-        ppos.set(0, terrain.height(0, 4), 4);
-      }
+      if (walkable(ax, az)) ppos.set(ax, terrain.height(ax, az), az);
+      else ppos.set(0, terrain.height(0, 4), 4);
       player.heading = Math.atan2(p.door.x - ppos.x, p.door.z - ppos.z);
       camTarget.copy(ppos);
       walkToDoor();
@@ -189,6 +304,7 @@ function arriveTourNow() {
   if (!tourActive) return;
   const p = places[tourIdx];
   if (!p) return;
+  ensureIsland();
   const len = Math.hypot(p.x, p.z) || 1;
   ppos.set(p.door.x - (p.x / len) * 0.6, 0, p.door.z - (p.z / len) * 0.6);
   ppos.y = terrain.height(ppos.x, ppos.z);
@@ -223,6 +339,7 @@ const ui = new UI(portfolio, world, discovered, settings, {
     state = 'play';
     ui.showGame();
     canvas.focus();
+    if (!introDone) startChase(true);
   },
   onStartTour: () => startTour(0),
   onTourNext: () => {
@@ -232,8 +349,13 @@ const ui = new UI(portfolio, world, discovered, settings, {
   },
   onTourArrive: arriveTourNow,
   onTourStop: () => stopTour(tourIdx + 1 >= places.length && modal),
+  onSkipChase: skipChase,
+  onReplayChase: () => startChase(true),
+  onEnterHouse: () => void enterHouse(false),
+  onRoomAction: triggerRoomAction,
   onTravel: (id) => {
     if (tourActive) stopTour(false, true);
+    if (chaser.active) skipChase();
     travel(id);
   },
   onSettings: (s: Settings) => {
@@ -262,7 +384,7 @@ const ui = new UI(portfolio, world, discovered, settings, {
 });
 
 function store() {
-  persist({ discovered: [...discovered], settings });
+  persist({ discovered: [...discovered], settings, introDone });
 }
 
 window.addEventListener('resize', resize);
@@ -274,6 +396,27 @@ function walkable(x: number, z: number) {
   return terrain.height(x, z) > 0.18 && Math.hypot(x, z) < 85;
 }
 function tryMove(dx: number, dz: number) {
+  if (loc === 'interior') {
+    let nx = Math.min(interior.bounds.maxX, Math.max(interior.bounds.minX, ppos.x + dx));
+    let nz = Math.min(interior.bounds.maxZ, Math.max(interior.bounds.minZ, ppos.z + dz));
+    for (const c of interior.colliders) {
+      const ox = nx - c.x;
+      const oz = nz - c.z;
+      const d = Math.hypot(ox, oz);
+      const m = c.r + R_PLAYER;
+      if (d < m && d > 1e-4) {
+        nx = c.x + (ox / d) * m;
+        nz = c.z + (oz / d) * m;
+      }
+    }
+    nx = Math.min(interior.bounds.maxX, Math.max(interior.bounds.minX, nx));
+    nz = Math.min(interior.bounds.maxZ, Math.max(interior.bounds.minZ, nz));
+    const moved = Math.hypot(nx - ppos.x, nz - ppos.z);
+    ppos.x = nx;
+    ppos.z = nz;
+    return moved;
+  }
+
   let nx = ppos.x + dx;
   let nz = ppos.z + dz;
   for (const c of colliders) {
@@ -305,6 +448,7 @@ function travel(id: string) {
   const p = placeById(id);
   if (!p) return;
   void ui.fade(() => {
+    ensureIsland();
     const len = Math.hypot(p.x, p.z) || 1;
     ppos.set(p.door.x - (p.x / len) * 0.6, 0, p.door.z - (p.z / len) * 0.6);
     ppos.y = terrain.height(ppos.x, ppos.z);
@@ -329,8 +473,22 @@ function nearestPlace(): PlaceRT | null {
   return best;
 }
 
+function nearestHotspot(): RoomHotspot | null {
+  let best: RoomHotspot | null = null;
+  let bd = Infinity;
+  for (const h of interior.hotspots) {
+    const d = Math.hypot(h.x - ppos.x, h.z - ppos.z);
+    if (d < h.radius && d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  return best;
+}
+
 function areaName() {
   const L = i18n(settings.lang);
+  if (loc === 'interior') return L.insideArea;
   let best: PlaceRT | null = null;
   let bd = Infinity;
   for (const p of places) {
@@ -356,12 +514,37 @@ canvas.addEventListener('pointerdown', (e) => {
   downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (!downAt || state !== 'play' || modal) return;
+  if (!downAt || state !== 'play' || modal || transitioning) return;
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   downAt = null;
   if (moved > 12) return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
+
+  if (loc === 'interior') {
+    const hitItem = raycaster.intersectObjects(interior.pickables, true)[0];
+    if (hitItem) {
+      let o: THREE.Object3D | null = hitItem.object;
+      while (o && !o.userData.hotspotId) o = o.parent;
+      const hs = o ? interior.hotspots.find((x) => x.id === o!.userData.hotspotId) : undefined;
+      if (hs) {
+        target = new THREE.Vector3(hs.x, 0, hs.z);
+        pendingHotspot = hs;
+        return;
+      }
+    }
+    const hitFloor = raycaster.intersectObject(interior.floorMesh, false)[0];
+    if (hitFloor) {
+      target = new THREE.Vector3(
+        Math.min(interior.bounds.maxX, Math.max(interior.bounds.minX, hitFloor.point.x)),
+        0,
+        Math.min(interior.bounds.maxZ, Math.max(interior.bounds.minZ, hitFloor.point.z)),
+      );
+      pendingHotspot = null;
+    }
+    return;
+  }
+
   const hitB = raycaster.intersectObjects(world.pickables, true)[0];
   if (hitB) {
     let o: THREE.Object3D | null = hitB.object;
@@ -419,7 +602,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'e' || (k === 'enter' && document.activeElement === canvas)) {
-    if (ui.promptPlace) ui.openPlace(ui.promptPlace.data.id);
+    if (loc === 'interior') {
+      if (ui.promptHotspot) triggerRoomAction(ui.promptHotspot.action);
+    } else if (ui.promptPlace) {
+      if (ui.promptPlace.data.id === 'about') void enterHouse(false);
+      else ui.openPlace(ui.promptPlace.data.id);
+    }
     return;
   }
   if (k === 'j') return ui.openJournal();
@@ -480,7 +668,7 @@ function frame() {
     camera.lookAt(0, 0, 0);
     world.setAtmosphere(nightVal, duskVal, 0, 0, ppos.x, ppos.y, ppos.z);
   } else {
-    if (!modal) {
+    if (!modal && !transitioning) {
       let dx = 0;
       let dz = 0;
       if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
@@ -490,10 +678,11 @@ function frame() {
       if (dx || dz) {
         target = null;
         pendingOpen = null;
+        pendingHotspot = null;
         marker.visible = false;
         const l = Math.hypot(dx, dz);
         player.heading = Math.atan2(dx, dz);
-        tryMove((dx / l) * SPEED * dt, (dz / l) * SPEED * dt);
+        tryMove((dx / l) * (loc === 'interior' ? 5.6 : SPEED) * dt, (dz / l) * (loc === 'interior' ? 5.6 : SPEED) * dt);
         moving = true;
       } else if (target) {
         const vx = target.x - ppos.x;
@@ -502,31 +691,45 @@ function frame() {
         if (d < 0.35) {
           target = null;
           marker.visible = false;
-          if (pendingOpen) {
+          if (loc === 'interior' && pendingHotspot) {
+            const hs = pendingHotspot;
+            pendingHotspot = null;
+            triggerRoomAction(hs.action);
+          } else if (pendingOpen) {
             const id = pendingOpen;
             pendingOpen = null;
             syncTourUi();
-            ui.openPlace(id);
+            if (id === 'about' && !tourActive) void enterHouse(chaser.active);
+            else ui.openPlace(id);
           }
         } else {
-          const step = Math.min(d, SPEED * dt);
+          const sp = loc === 'interior' ? 5.6 : SPEED;
+          const step = Math.min(d, sp * dt);
           player.heading = Math.atan2(vx, vz);
           const m = tryMove((vx / d) * step, (vz / d) * step);
           moving = true;
           if (m < step * 0.25) {
             stuckTime += dt;
             if (stuckTime > 0.4) {
-              const p = pendingOpen ? placeById(pendingOpen) : null;
-              if (p && Math.hypot(p.x - ppos.x, p.z - ppos.z) < p.radius + 3.5) {
+              if (loc === 'interior' && pendingHotspot) {
+                const hs = pendingHotspot;
+                pendingHotspot = null;
                 target = null;
-                pendingOpen = null;
-                marker.visible = false;
-                syncTourUi();
-                ui.openPlace(p.data.id);
+                triggerRoomAction(hs.action);
               } else {
-                target = null;
-                pendingOpen = null;
-                marker.visible = false;
+                const p = pendingOpen ? placeById(pendingOpen) : null;
+                if (p && Math.hypot(p.x - ppos.x, p.z - ppos.z) < p.radius + 3.5) {
+                  target = null;
+                  pendingOpen = null;
+                  marker.visible = false;
+                  syncTourUi();
+                  if (p.data.id === 'about' && !tourActive) void enterHouse(chaser.active);
+                  else ui.openPlace(p.data.id);
+                } else {
+                  target = null;
+                  pendingOpen = null;
+                  marker.visible = false;
+                }
               }
               stuckTime = 0;
             }
@@ -534,33 +737,65 @@ function frame() {
         }
       }
     }
-    ppos.y += (terrain.height(ppos.x, ppos.z) - ppos.y) * Math.min(1, dt * 20);
-    player.group.position.copy(ppos);
 
-    const follow = prefersReducedMotion ? 1 : Math.min(1, dt * 5);
-    camTarget.lerp(ppos, follow);
-    camera.position.copy(camTarget).addScaledVector(CAM_OFF, zoom);
-    lookAt.copy(camTarget).y += 1.2;
-    camera.lookAt(lookAt);
-    world.setAtmosphere(nightVal, duskVal, camTarget.x, camTarget.z, ppos.x, ppos.y, ppos.z);
+    if (loc === 'interior') {
+      ppos.y = 0;
+      player.group.position.copy(ppos);
+      const follow = prefersReducedMotion ? 1 : Math.min(1, dt * 6);
+      camTarget.lerp(new THREE.Vector3(ppos.x * 0.38, 0, ppos.z * 0.28 - 0.5), follow);
+      camera.position.copy(camTarget).add(CAM_OFF_INDOOR);
+      lookAt.copy(camTarget).y += 1.0;
+      camera.lookAt(lookAt);
+      interior.setAtmosphere(nightVal, duskVal);
+      ui.setRoomPrompt(modal ? ui.promptHotspot : nearestHotspot());
+    } else {
+      ppos.y += (terrain.height(ppos.x, ppos.z) - ppos.y) * Math.min(1, dt * 20);
+      player.group.position.copy(ppos);
 
-    ui.setPrompt(modal ? ui.promptPlace : nearestPlace());
-    if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) {
-      ui.setArea(areaName());
-      sound.updateAmbient(world.shoreFactor(ppos.x, ppos.z), nightVal);
+      const follow = prefersReducedMotion ? 1 : Math.min(1, dt * 5);
+      camTarget.lerp(ppos, follow);
+      camera.position.copy(camTarget).addScaledVector(CAM_OFF, zoom);
+      lookAt.copy(camTarget).y += 1.2;
+      camera.lookAt(lookAt);
+      world.setAtmosphere(nightVal, duskVal, camTarget.x, camTarget.z, ppos.x, ppos.y, ppos.z);
+
+      // cập nhật màn Quái Mực rượt đuổi
+      if (chaser.active && !modal && !transitioning) {
+        const hit = chaser.update(dt, t, ppos, (x, z) => terrain.height(x, z));
+        if (hit === 'bonk') {
+          sound.splat();
+          ui.flashSplat();
+          ui.toast(i18n(settings.lang).chaseBonk);
+          tryMove(0, -2.2);
+        }
+        if (Math.hypot(ppos.x - HOUSE_DOOR_POS.x, ppos.z - HOUSE_DOOR_POS.z) < 2.6) {
+          void enterHouse(true);
+        }
+      }
+
+      ui.setPrompt(modal ? ui.promptPlace : nearestPlace());
+      if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) {
+        ui.setArea(areaName());
+        sound.updateAmbient(world.shoreFactor(ppos.x, ppos.z), nightVal);
+      }
+      ui.playerPos.copy(ppos);
+      ui.drawMinimap(ppos.x, ppos.z, player.heading);
     }
-    ui.playerPos.copy(ppos);
-    ui.drawMinimap(ppos.x, ppos.z, player.heading);
   }
 
-  if (marker.visible) {
+  if (marker.visible && loc === 'island') {
     marker.scale.setScalar(Math.max(1, marker.scale.x - dt * 2));
     marker.rotation.y += dt;
   }
-  player.update(dt, t, moving, () => sound.step(world.surfaceAt(ppos.x, ppos.z)));
-  world.update(t, dt);
-  ink.render(t, settings.boil, settings.style, duskVal, nightVal);
-  if (state === 'play') ui.updateLabels(camera, window.innerWidth, window.innerHeight);
+  player.update(dt, t, moving, () => sound.step(loc === 'interior' ? 'wood' : world.surfaceAt(ppos.x, ppos.z)));
+  if (loc === 'interior') interior.update(t, dt);
+  else world.update(t, dt);
+
+  ink.render(t, settings.boil, settings.style, duskVal, nightVal, loc === 'interior' ? interior.scene : scene);
+  if (state === 'play') {
+    if (loc === 'interior') ui.updateIndoorLabels(interior.hotspots, camera, window.innerWidth, window.innerHeight);
+    else ui.updateLabels(camera, window.innerWidth, window.innerHeight);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -602,4 +837,17 @@ if (searchParams.get('clean') === '1') {
   handleHash();
 }
 
-(window as unknown as { __inkfolio: unknown }).__inkfolio = { travel, startTour, stopTour, toggleLang, ui, world, sound };
+(window as unknown as { __inkfolio: unknown }).__inkfolio = {
+  travel,
+  startTour,
+  stopTour,
+  toggleLang,
+  startChase,
+  enterHouse,
+  exitHouse,
+  ui,
+  world,
+  interior,
+  chaser,
+  sound,
+};

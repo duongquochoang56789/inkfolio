@@ -259,8 +259,9 @@ export class InkRenderer {
     this.mat.uniforms.uScale.value = this.renderer.getPixelRatio();
   }
 
-  render(t: number, boil: boolean, style: InkStyle = 'pencil', dusk = 0, night = 0) {
+  render(t: number, boil: boolean, style: InkStyle = 'pencil', dusk = 0, night = 0, activeScene?: THREE.Scene) {
     const r = this.renderer;
+    const s = activeScene ?? this.scene;
     const u = this.mat.uniforms;
     u.uBoil.value = boil ? Math.floor(t * 6) % 64 : 0;
     u.uStyle.value = style === 'blueprint' ? 2 : style === 'sumi' ? 1 : 0;
@@ -276,14 +277,14 @@ export class InkRenderer {
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.rtColor);
     r.clear();
-    r.render(this.scene, this.camera);
+    r.render(s, this.camera);
 
-    this.scene.overrideMaterial = this.normalMat;
+    s.overrideMaterial = this.normalMat;
     r.setClearColor(0x8080ff, 1);
     r.setRenderTarget(this.rtNormal);
     r.clear();
-    r.render(this.scene, this.camera);
-    this.scene.overrideMaterial = null;
+    r.render(s, this.camera);
+    s.overrideMaterial = null;
 
     r.setRenderTarget(null);
     r.render(this.postScene, this.postCam);

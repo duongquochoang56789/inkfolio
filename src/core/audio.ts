@@ -2,7 +2,7 @@
  * Bộ tổng hợp âm thanh thuần Web Audio (không cần file MP3/WAV ngoài).
  * Tạo tiếng bước chân theo mặt đất, tiếng lật giấy, gió/sóng biển nhẹ và chuông khám phá.
  */
-export type Surface = 'grass' | 'dirt' | 'stone' | 'sand';
+export type Surface = 'grass' | 'dirt' | 'stone' | 'sand' | 'wood';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -138,6 +138,13 @@ export class SoundEngine {
       g.gain.setValueAtTime(0.001, t);
       g.gain.linearRampToValueAtTime(0.11, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    } else if (surface === 'wood') {
+      filter.type = 'bandpass';
+      filter.frequency.value = 720 * jitter;
+      filter.Q.value = 2.8;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.10, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.052);
     } else {
       filter.type = 'bandpass';
       filter.frequency.value = 1350 * jitter;
@@ -223,5 +230,104 @@ export class SoundEngine {
     // Hợp âm chúc mừng: C5 -> E5 -> G5 -> A5 -> C6
     const notes = [523.25, 659.25, 783.99, 880.0, 1046.5];
     notes.forEach((f, i) => this.tone(f, i * 0.09, 0.62, 0.095));
+  }
+
+  roar() {
+    if (!this.ctx || !this.master || !this.enabled || this.hidden) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(72, t + 0.38);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, t);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.11, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+
+    osc.connect(filter);
+    filter.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.44);
+  }
+
+  splat() {
+    if (!this.ctx || !this.master || !this.noiseBuf || !this.enabled || this.hidden) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(240, t);
+    osc.frequency.exponentialRampToValueAtTime(95, t + 0.16);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.13, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.2);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.exponentialRampToValueAtTime(320, t + 0.15);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.12, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    src.connect(f);
+    f.connect(ng);
+    ng.connect(this.master);
+    src.start(t, 0.2, 0.18);
+  }
+
+  doorShut() {
+    if (!this.ctx || !this.master || !this.noiseBuf || !this.enabled || this.hidden) return;
+    const t = this.ctx.currentTime;
+    // 2 nhịp "cộp - cạch!" đóng cửa gỗ
+    for (const [delay, freq, amp] of [
+      [0, 320, 0.15],
+      [0.085, 860, 0.12],
+    ] as const) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = freq;
+      f.Q.value = 2.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t + delay);
+      g.gain.linearRampToValueAtTime(amp, t + delay + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.085);
+      src.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      src.start(t + delay, 0.1, 0.1);
+    }
+  }
+
+  doorOpen() {
+    if (!this.ctx || !this.master || !this.noiseBuf || !this.enabled || this.hidden) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(420, t);
+    f.frequency.exponentialRampToValueAtTime(980, t + 0.12);
+    f.Q.value = 2.0;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.11, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.master);
+    src.start(t, 0.3, 0.16);
   }
 }

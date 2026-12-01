@@ -456,6 +456,49 @@ select:focus-visible {
 #ui.is-clean {
   display: none !important;
 }
+.labels.is-hidden {
+  display: none;
+}
+.hud.is-indoor .minimap {
+  display: none;
+}
+.chasebar {
+  position: fixed;
+  top: calc(var(--pad) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  max-width: min(620px, calc(100vw - 24px));
+  border-color: var(--accent);
+  z-index: 3;
+  animation: drop 0.3s ease both;
+}
+.chasebar__text {
+  font-size: 18px;
+  color: var(--accent);
+}
+.ink-splat {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  background: radial-gradient(circle at center, transparent 48%, rgba(36, 32, 43, 0.55) 100%);
+}
+.ink-splat.is-on {
+  animation: splat-flash 0.7s ease-out forwards;
+}
+@keyframes splat-flash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 
 .prompt {
   position: fixed;
@@ -1380,6 +1423,15 @@ select:focus-visible {
     padding: 6px 8px 6px 12px;
   }
   .tourbar__text {
+    font-size: 15px;
+  }
+  .chasebar {
+    top: auto;
+    bottom: calc(var(--pad) + 138px);
+    width: calc(100vw - 24px);
+    padding: 6px 8px 6px 12px;
+  }
+  .chasebar__text {
     font-size: 15px;
   }
   .prompt__title {

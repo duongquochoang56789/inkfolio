@@ -18,6 +18,7 @@ export interface Settings {
 export interface SaveData {
   discovered: string[];
   settings: Settings;
+  introDone: boolean;
 }
 
 const KEY = 'inkfolio:v1';
@@ -43,12 +44,13 @@ export function loadSave(): SaveData {
       return {
         discovered: Array.isArray(d.discovered) ? d.discovered : [],
         settings: { ...defaultSettings, ...(d.settings ?? {}) },
+        introDone: Boolean(d.introDone),
       };
     }
   } catch {
     /* bộ nhớ bị chặn: dùng mặc định */
   }
-  return { discovered: [], settings: { ...defaultSettings } };
+  return { discovered: [], settings: { ...defaultSettings }, introDone: false };
 }
 
 export function persist(data: SaveData) {

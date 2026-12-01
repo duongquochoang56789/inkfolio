@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Place, Portfolio } from '../content/portfolio';
 import { t } from '../core/i18n';
 import type { Settings } from '../core/save';
+import type { RoomHotspot } from '../world/interior';
 import type { PlaceRT, World } from '../world/world';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -23,6 +24,10 @@ export interface UICallbacks {
   onTourNext(): void;
   onTourArrive(): void;
   onTourStop(): void;
+  onSkipChase(): void;
+  onReplayChase(): void;
+  onEnterHouse(): void;
+  onRoomAction(action: RoomHotspot['action']): void;
   onTravel(id: string): void;
   onSettings(s: Settings): void;
   onModal(open: boolean): void;
@@ -48,6 +53,7 @@ export class UI {
   root: HTMLElement;
   private el: Record<string, HTMLElement> = {};
   private labels = new Map<string, HTMLElement>();
+  private indoorLabels = new Map<string, HTMLElement>();
   private islandImg: HTMLCanvasElement;
   private miniCtx: CanvasRenderingContext2D;
   private v = new THREE.Vector3();
@@ -55,7 +61,9 @@ export class UI {
   private modalKind: ModalKind = null;
   private lastFocus: HTMLElement | null = null;
   private tourCtx: TourCtx = { active: false, idx: 0, total: 0 };
+  private indoorMode = false;
   promptPlace: PlaceRT | null = null;
+  promptHotspot: RoomHotspot | null = null;
 
   constructor(
     private data: Portfolio,
@@ -147,6 +155,11 @@ export class UI {
         </div>
       </div>
 
+      <div class="chasebar sketch" data-el="chasebar" hidden>
+        <span class="chasebar__text" data-el="chaseText"></span>
+        <button class="btn btn--small" data-act="skipChase" data-el="chaseSkipBtn"></button>
+      </div>
+
       <div class="prompt sketch" data-el="prompt" hidden>
         <div class="prompt__text">
           <div class="prompt__kicker" data-el="promptKind"></div>
@@ -166,6 +179,8 @@ export class UI {
     </div>
 
     <div class="labels" data-el="labels" aria-hidden="true"></div>
+    <div class="labels labels--indoor is-hidden" data-el="indoorLabels" aria-hidden="true"></div>
+    <div class="ink-splat" data-el="splat" aria-hidden="true"></div>
     <div class="toast sketch" data-el="toast" role="status" aria-live="polite" hidden></div>
     <div class="fade" data-el="fade"></div>
 
@@ -202,6 +217,13 @@ export class UI {
       } else if (act === 'tourStop') {
         this.cb.onClick();
         this.cb.onTourStop();
+      } else if (act === 'skipChase') {
+        this.cb.onClick();
+        this.cb.onSkipChase();
+      } else if (act === 'replayChase') {
+        this.cb.onClick();
+        this.close();
+        this.cb.onReplayChase();
       } else if (act === 'list') {
         this.cb.onClick();
         this.openList();
@@ -233,8 +255,10 @@ export class UI {
         void this.copyText(this.data.owner.zalo, 'Zalo');
       } else if (act === 'close') {
         this.close();
-      } else if (act === 'open' && this.promptPlace) {
-        this.openPlace(this.promptPlace.data.id);
+      } else if (act === 'open') {
+        if (this.promptHotspot) this.cb.onRoomAction(this.promptHotspot.action);
+        else if (this.promptPlace?.data.id === 'about') this.cb.onEnterHouse();
+        else if (this.promptPlace) this.openPlace(this.promptPlace.data.id);
       } else if (act === 'read') {
         this.openPlace(t.dataset.id!);
       } else if (act === 'travel') {
@@ -359,6 +383,45 @@ export class UI {
     this.root.classList.toggle('is-clean', clean);
   }
 
+  setIndoorMode(indoor: boolean, hotspots?: RoomHotspot[]) {
+    this.indoorMode = indoor;
+    this.el.hud.classList.toggle('is-indoor', indoor);
+    this.el.labels.classList.toggle('is-hidden', indoor);
+    this.el.indoorLabels.classList.toggle('is-hidden', !indoor);
+    if (indoor && hotspots && this.indoorLabels.size === 0) {
+      for (const h of hotspots) {
+        const d = document.createElement('div');
+        d.className = 'label';
+        d.textContent = this.isEn ? h.labelEn : h.labelVi;
+        this.el.indoorLabels.appendChild(d);
+        this.indoorLabels.set(h.id, d);
+      }
+    }
+    if (indoor) {
+      this.promptPlace = null;
+      this.el.prompt.hidden = true;
+    } else {
+      this.promptHotspot = null;
+      this.el.prompt.hidden = true;
+    }
+  }
+
+  setChaseBar(active: boolean) {
+    this.el.chasebar.hidden = !active;
+    if (active) {
+      this.el.chaseText.textContent = this.L.chaseAlert;
+      this.el.chaseSkipBtn.textContent = this.L.chaseSkip;
+    }
+  }
+
+  flashSplat() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const s = this.el.splat;
+    s.classList.remove('is-on');
+    void s.offsetWidth;
+    s.classList.add('is-on');
+  }
+
   setTourState(ctx: TourCtx, walking: boolean) {
     this.tourCtx = ctx;
     this.el.tourBtn?.classList.toggle('is-active', ctx.active);
@@ -411,12 +474,22 @@ export class UI {
       const lbl = this.labels.get(p.data.id);
       if (lbl) lbl.textContent = this.placeName(p.data);
     }
+    if (!this.el.chasebar.hidden) {
+      this.el.chaseText.textContent = L.chaseAlert;
+      this.el.chaseSkipBtn.textContent = L.chaseSkip;
+    }
     this.updateProgress();
-    if (this.promptPlace) {
+    if (this.promptHotspot) {
+      const h = this.promptHotspot;
+      this.el.promptKind.textContent = this.isEn ? h.labelEn : h.labelVi;
+      this.el.promptTitle.textContent = this.isEn ? h.titleEn : h.titleVi;
+      this.el.promptBtn.innerHTML = `${h.action === 'exit' ? L.exitDoor : L.viewBtn} <kbd>E</kbd>`;
+    } else if (this.promptPlace) {
       const p = this.promptPlace;
       this.el.promptKind.textContent = `${this.placeName(p.data)}, ${L.sectionLabel[p.data.section].toLowerCase()}`;
       this.el.promptTitle.textContent = this.isEn ? p.data.titleEn : p.data.title;
-      this.el.promptBtn.innerHTML = `${L.viewBtn} <kbd>E</kbd>`;
+      const btnText = p.data.id === 'about' ? L.enterHouse : L.viewBtn;
+      this.el.promptBtn.innerHTML = `${btnText} <kbd>E</kbd>`;
     } else if (this.el.promptBtn) {
       this.el.promptBtn.innerHTML = `${L.viewBtn} <kbd>E</kbd>`;
     }
@@ -454,8 +527,10 @@ export class UI {
   }
 
   setPrompt(p: PlaceRT | null) {
+    if (this.indoorMode) return;
     if (p === this.promptPlace) return;
     this.promptPlace = p;
+    this.promptHotspot = null;
     if (!p) {
       this.el.prompt.hidden = true;
       return;
@@ -463,7 +538,24 @@ export class UI {
     const L = this.L;
     this.el.promptKind.textContent = `${this.placeName(p.data)}, ${L.sectionLabel[p.data.section].toLowerCase()}`;
     this.el.promptTitle.textContent = this.isEn ? p.data.titleEn : p.data.title;
-    this.el.promptBtn.innerHTML = `${L.viewBtn} <kbd>E</kbd>`;
+    const btnText = p.data.id === 'about' ? L.enterHouse : L.viewBtn;
+    this.el.promptBtn.innerHTML = `${btnText} <kbd>E</kbd>`;
+    this.el.prompt.hidden = false;
+  }
+
+  setRoomPrompt(h: RoomHotspot | null) {
+    if (!this.indoorMode) return;
+    if (h === this.promptHotspot) return;
+    this.promptHotspot = h;
+    this.promptPlace = null;
+    if (!h) {
+      this.el.prompt.hidden = true;
+      return;
+    }
+    const L = this.L;
+    this.el.promptKind.textContent = this.isEn ? h.labelEn : h.labelVi;
+    this.el.promptTitle.textContent = this.isEn ? h.titleEn : h.titleVi;
+    this.el.promptBtn.innerHTML = `${h.action === 'exit' ? L.exitDoor : L.viewBtn} <kbd>E</kbd>`;
     this.el.prompt.hidden = false;
   }
 
@@ -794,6 +886,7 @@ export class UI {
             <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${esc(L.setQualityOpts.high)}</option>
             <option value="light" ${s.quality === 'light' ? 'selected' : ''}>${esc(L.setQualityOpts.light)}</option>
           </select></label>
+        <div class="row"><span><strong>${esc(L.replayChaseTitle)}</strong><small>${esc(L.replayChaseDesc)}</small></span><button type="button" class="btn btn--small" data-act="replayChase">${esc(L.replayChaseBtn)}</button></div>
       </div>
       <p class="muted">${esc(L.settingsHint)}</p>`,
       false,
@@ -837,7 +930,7 @@ export class UI {
   playerPos = new THREE.Vector3();
 
   updateLabels(camera: THREE.Camera, w: number, h: number) {
-    if (!this.settings.labels) return;
+    if (!this.settings.labels || this.indoorMode) return;
     for (const p of this.world.places) {
       const l = this.labels.get(p.data.id)!;
       this.v.set(p.x, p.labelY, p.z).project(camera);
@@ -850,6 +943,25 @@ export class UI {
       const y = (-this.v.y * 0.5 + 0.5) * h;
       const dist = Math.hypot(p.x - this.playerPos.x, p.z - this.playerPos.z);
       l.style.opacity = String(Math.max(0.35, Math.min(1, 1.4 - dist / 45)));
+      l.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    }
+  }
+
+  updateIndoorLabels(hotspots: RoomHotspot[], camera: THREE.Camera, w: number, h: number) {
+    if (!this.settings.labels || !this.indoorMode) return;
+    for (const hs of hotspots) {
+      const l = this.indoorLabels.get(hs.id);
+      if (!l) continue;
+      l.textContent = this.isEn ? hs.labelEn : hs.labelVi;
+      this.v.set(hs.x, hs.labelY, hs.z).project(camera);
+      const vis = this.v.z < 1 && Math.abs(this.v.x) < 1.15 && Math.abs(this.v.y) < 1.15;
+      if (!vis) {
+        l.style.opacity = '0';
+        continue;
+      }
+      const x = (this.v.x * 0.5 + 0.5) * w;
+      const y = (-this.v.y * 0.5 + 0.5) * h;
+      l.style.opacity = '0.95';
       l.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
   }
