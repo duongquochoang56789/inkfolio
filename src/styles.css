@@ -215,7 +215,9 @@ select:focus-visible {
 #ui > .labels,
 #ui > .hud,
 #ui > .fade,
-#ui > .toast {
+#ui > .toast,
+#ui > .ink-splat,
+#ui > .confetti {
   pointer-events: none;
 }
 .hud > * {
@@ -234,6 +236,7 @@ select:focus-visible {
 }
 .title.is-leaving {
   opacity: 0;
+  pointer-events: none;
 }
 .title__card {
   position: relative;
