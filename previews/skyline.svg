@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340">
+  <rect width="640" height="340" fill="#f4ecda"/>
+  <g stroke="#2a2830" stroke-width="2" stroke-linejoin="round">
+    <rect x="28" y="28" width="584" height="284" rx="12" fill="#fbf6ea"/>
+    <rect x="28" y="28" width="584" height="42" rx="12" fill="#e8dcc2"/>
+    <circle cx="54" cy="49" r="6" fill="#b4492f"/>
+    <circle cx="76" cy="49" r="6" fill="#d9a441"/>
+    <circle cx="98" cy="49" r="6" fill="#6f9a4f"/>
+    <text x="320" y="54" text-anchor="middle" font-family="Georgia,serif" font-size="16" stroke="none" fill="#2a2830">Skyline Ops · Live Telemetry</text>
+
+    <!-- 3 thẻ số liệu -->
+    <rect x="52" y="90" width="166" height="72" rx="8" fill="#f4ecda"/>
+    <text x="68" y="114" font-family="Georgia,serif" font-size="13" stroke="none" fill="#565160">Throughput</text>
+    <text x="68" y="146" font-family="Georgia,serif" font-size="26" font-weight="bold" stroke="none" fill="#2a2830">14.8k/s</text>
+
+    <rect x="236" y="90" width="166" height="72" rx="8" fill="#f4ecda"/>
+    <text x="252" y="114" font-family="Georgia,serif" font-size="13" stroke="none" fill="#565160">P95 Latency</text>
+    <text x="252" y="146" font-family="Georgia,serif" font-size="26" font-weight="bold" stroke="none" fill="#2a2830">38 ms</text>
+
+    <rect x="420" y="90" width="168" height="72" rx="8" fill="#f4ecda"/>
+    <text x="436" y="114" font-family="Georgia,serif" font-size="13" stroke="none" fill="#565160">Active Nodes</text>
+    <text x="436" y="146" font-family="Georgia,serif" font-size="26" font-weight="bold" stroke="none" fill="#6f9a4f">42 / 42</text>
+
+    <!-- Biểu đồ đường phác thảo -->
+    <rect x="52" y="182" width="536" height="106" rx="8" fill="#f4ecda"/>
+    <path d="M74 264h492M74 236h492M74 208h492" stroke="#2a2830" stroke-width="1" stroke-dasharray="4 6" opacity="0.25"/>
+    <path d="M74 252 L134 238 L194 244 L254 214 L314 222 L374 198 L434 212 L494 194 L560 202" fill="none" stroke="#4b69a8" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M74 262 L134 256 L194 258 L254 244 L314 248 L374 236 L434 240 L494 228 L560 232" fill="none" stroke="#b4492f" stroke-width="2.5" stroke-dasharray="6 4" stroke-linecap="round"/>
+  </g>
+</svg>
